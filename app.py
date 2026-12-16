@@ -14,15 +14,132 @@ from threading import Lock
 from time import monotonic
 from urllib.parse import quote
 
+import click
 from flask import Flask, Response, abort, jsonify, redirect, render_template_string, request, session, url_for
+from werkzeug.security import check_password_hash, generate_password_hash
 
 
 app = Flask(__name__)
-app.secret_key = secrets.token_bytes(32)
-app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Strict")
+app.secret_key = os.environ.get("SATYOG_SESSION_SECRET") or secrets.token_bytes(32)
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Strict",
+    SESSION_COOKIE_SECURE=os.environ.get("SATYOG_HTTPS") == "1",
+    STAFF_DATABASE=Path(app.instance_path) / "staff.db",
+)
 database = Path(__file__).resolve().with_name("studio.db")
 payment_modes = ("Cash", "UPI", "Card", "Bank transfer", "Unspecified")
 payment_form_modes = (*payment_modes, "Cash + Online")
+
+
+def connect_staff_db():
+    path = Path(app.config["STAFF_DATABASE"])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(path)
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS staff_accounts (
+            username TEXT PRIMARY KEY NOT NULL,
+            password_hash TEXT NOT NULL
+        )
+    """)
+    return db
+
+
+@app.cli.command("seed-staff")
+def seed_staff():
+    """Create initial staff accounts and print their generated passwords once."""
+    created = []
+    with closing(connect_staff_db()) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        for username in ("frontdesk", "studio-staff", "studio-manager"):
+            if db.execute("SELECT 1 FROM staff_accounts WHERE username = ?", (username,)).fetchone():
+                continue
+            password = secrets.token_urlsafe(24)
+            db.execute("INSERT INTO staff_accounts VALUES (?, ?)", (username, generate_password_hash(password)))
+            created.append((username, password))
+    for username, password in created:
+        click.echo(f"{username}\t{password}")
+    if not created:
+        click.echo("All initial staff accounts already exist.")
+
+
+@app.before_request
+def require_staff_login():
+    if request.endpoint in (None, "login") or session.get("staff_username"):
+        return None
+    if request.method in ("GET", "HEAD"):
+        return redirect(url_for("login"))
+    abort(401, "Sign in to SATYOG CRM before submitting this request.")
+
+
+@app.after_request
+def prevent_staff_page_caching(response):
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+LOGIN_PAGE = """<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sign in | SATYOG CRM</title>
+    <style>
+        body { margin: 0; min-height: 100vh; display: grid; place-items: center;
+               background: #f4f7f5; color: #192e26; font: 1rem system-ui, sans-serif; }
+        main { box-sizing: border-box; width: min(26rem, calc(100% - 2rem)); padding: 2rem;
+               background: white; border: 1px solid #d4e0d9; border-radius: .75rem; }
+        h1 { margin: 0 0 1.25rem; font-size: 1.5rem; }
+        form { display: grid; gap: .75rem; }
+        input, button { box-sizing: border-box; width: 100%; border-radius: .375rem;
+                        padding: .65rem; font: inherit; }
+        input { border: 1px solid #748c80; }
+        button { border: 0; background: #235940; color: white; cursor: pointer; }
+        [role=alert] { color: #a12a25; }
+    </style>
+</head>
+<body>
+<main>
+    <h1>Sign in to SATYOG CRM</h1>
+    {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+    <form method="post">
+        <input type="hidden" name="token" value="{{ token }}">
+        <label for="username">Username</label>
+        <input id="username" name="username" value="{{ username }}" autocomplete="username" maxlength="64" required>
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required>
+        <button type="submit">Sign in</button>
+    </form>
+</main>
+</body>
+</html>"""
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if session.get("staff_username"):
+        return redirect(url_for("home"))
+    username = ""
+    error = ""
+    if request.method == "POST":
+        verify_form_token()
+        username = request.form.get("username", "").strip().lower()[:64]
+        password = request.form.get("password", "")
+        with closing(connect_staff_db()) as db:
+            account = db.execute("SELECT password_hash FROM staff_accounts WHERE username = ?", (username,)).fetchone()
+        if account and 0 < len(password) <= 256 and check_password_hash(account[0], password):
+            session.clear()
+            session["staff_username"] = username
+            return redirect(url_for("home"), code=303)
+        error = "Incorrect username or password."
+    return render_template_string(LOGIN_PAGE, token=form_token(), username=username, error=error), 401 if error else 200
+
+
+@app.post("/logout")
+def logout():
+    verify_form_token()
+    session.clear()
+    return redirect(url_for("login"), code=303)
 
 
 def connect_db():
@@ -1802,6 +1919,10 @@ LAYOUT_START = """
                     {% endfor %}
                 </div>
             {% endfor %}
+            <form method="post" action="{{ url_for('logout') }}">
+                <input type="hidden" name="token" value="{{ logout_token }}">
+                <button type="submit">Sign out</button>
+            </form>
         </nav>
         <script>
             (() => {
@@ -1854,7 +1975,7 @@ def render_crm_page(template, **context):
         section = "payments_overview" if request.view_args.get("kind") == "payment" else "home"
     return render_template_string(
         head + "</head>" + LAYOUT_START + contents + "</main></div></body></html>",
-        crm_navigation=NAVIGATION, crm_section=section, **context,
+        crm_navigation=NAVIGATION, crm_section=section, logout_token=form_token(), **context,
     )
 
 
@@ -2590,7 +2711,9 @@ def owner_dashboard():
     if request.method == "POST":
         verify_form_token()
         if check_owner_password(request.form.get("password", "")):
+            username = session["staff_username"]
             session.clear()
+            session["staff_username"] = username
             session["owner_unlocked"] = True
             return redirect(url_for("owner_dashboard"), code=303)
         error = "Incorrect password."
@@ -2735,7 +2858,7 @@ def owner_dashboard():
 @app.post("/owner-dashboard/lock")
 def owner_logout():
     verify_form_token()
-    session.clear()
+    session.pop("owner_unlocked", None)
     return redirect(url_for("owner_dashboard"), code=303)
 
 
