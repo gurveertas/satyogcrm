@@ -51,7 +51,7 @@ def seed_staff():
     created = []
     with closing(connect_staff_db()) as db, db:
         db.execute("BEGIN IMMEDIATE")
-        for username in ("frontdesk", "studio-staff", "studio-manager"):
+        for username in ("user1", "user2", "user3"):
             if db.execute("SELECT 1 FROM staff_accounts WHERE username = ?", (username,)).fetchone():
                 continue
             password = secrets.token_urlsafe(24)

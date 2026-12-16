@@ -60,7 +60,7 @@ For a fresh checkout, seed the staff accounts once before signing in:
 .\.venv\Scripts\python.exe -m flask --app app seed-staff
 ```
 
-The command creates `frontdesk`, `studio-staff`, and `studio-manager` with separate randomly generated passwords, printed when each account is created. Save those credentials securely. Running the command again preserves existing accounts and passwords. All three accounts have the same staff access. The owner dashboard still requires the separate owner password. Use **Sign out** in the sidebar to end both staff and owner access for the session.
+The command creates `user1`, `user2`, and `user3` with separate randomly generated passwords, printed when each account is created. Save those credentials securely. Running the command again preserves existing accounts and passwords. All three accounts have the same staff access. The owner dashboard still requires the separate owner password. Use **Sign out** in the sidebar to end both staff and owner access for the session.
 
 Password hashes are stored in the Git-ignored `instance/staff.db`, separate from student records. A backup downloaded through **Records** contains studio data. Back up the staff database separately if you need to preserve staff accounts.
 
