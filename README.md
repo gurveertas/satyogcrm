@@ -106,4 +106,19 @@ There is one local SQLite file and no separate database service in the repositor
 - Database initialization and updates run under direct script startup. A deployment that imports `app:app` needs an initialized, writable database and a way to persist changes between runs.
 - CRM pages, data changes, exports, and backups require staff sign-in. The owner dashboard and certain sensitive actions retain their separate access checks.
 - Set `SATYOG_SESSION_SECRET` to a stable, randomly generated secret shared across workers in a hosted deployment. Without it, the app creates a new session key on each process start. Set `SATYOG_HTTPS=1` when serving the app exclusively over HTTPS to secure the session cookie.
-- Persist both the studio database and `instance/staff.db` in a hosted deployment. The studio SQLite file and three backups are tracked in Git. Check their contents and sharing permissions before distributing the repository.
+- A deployment on a writable host needs to persist both the studio database and `instance/staff.db`. The studio SQLite file and three backups are tracked in Git. Check their contents and sharing permissions before distributing the repository.
+
+### Staff sign-in on Vercel
+
+Vercel Functions have a read-only application filesystem. The hosted login reads staff password hashes from environment variables. Local sign-in continues to use `instance/staff.db`.
+
+1. For each hosted staff account, run the command below and enter a distinct password of at least 16 characters. Copy the printed hash into `SATYOG_STAFF_USER1_HASH`, `SATYOG_STAFF_USER2_HASH`, or `SATYOG_STAFF_USER3_HASH` in the Vercel project's Environment Variables. Set only the accounts you want to enable.
+
+   ```powershell
+   .\.venv\Scripts\python.exe -m flask --app app staff-password-hash
+   ```
+
+2. Set `SATYOG_SESSION_SECRET` to a random value in the same Vercel environment. Generate one with `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
+3. Redeploy after saving the variables. Use the original password you entered when signing in.
+
+This configures staff login only. The CRM still uses SQLite for studio data and requires persistent writable storage for changes to student records, payments, and attendance. Vercel Function scratch space cannot provide that persistence. [Vercel filesystem support](https://vercel.com/docs/functions/runtimes#file-system-support)

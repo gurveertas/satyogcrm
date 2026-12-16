@@ -20,16 +20,18 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 
 app = Flask(__name__)
+on_vercel = os.environ.get("VERCEL") == "1"
 app.secret_key = os.environ.get("SATYOG_SESSION_SECRET") or secrets.token_bytes(32)
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Strict",
-    SESSION_COOKIE_SECURE=os.environ.get("SATYOG_HTTPS") == "1",
+    SESSION_COOKIE_SECURE=on_vercel or os.environ.get("SATYOG_HTTPS") == "1",
     STAFF_DATABASE=Path(app.instance_path) / "staff.db",
 )
 database = Path(__file__).resolve().with_name("studio.db")
 payment_modes = ("Cash", "UPI", "Card", "Bank transfer", "Unspecified")
 payment_form_modes = (*payment_modes, "Cash + Online")
+staff_usernames = ("user1", "user2", "user3")
 
 
 def connect_staff_db():
@@ -51,7 +53,7 @@ def seed_staff():
     created = []
     with closing(connect_staff_db()) as db, db:
         db.execute("BEGIN IMMEDIATE")
-        for username in ("user1", "user2", "user3"):
+        for username in staff_usernames:
             if db.execute("SELECT 1 FROM staff_accounts WHERE username = ?", (username,)).fetchone():
                 continue
             password = secrets.token_urlsafe(24)
@@ -61,6 +63,25 @@ def seed_staff():
         click.echo(f"{username}\t{password}")
     if not created:
         click.echo("All initial staff accounts already exist.")
+
+
+@app.cli.command("staff-password-hash")
+@click.password_option()
+def staff_password_hash(password):
+    """Generate a staff password hash for a hosted deployment."""
+    if not 16 <= len(password) <= 256:
+        raise click.ClickException("Use a password between 16 and 256 characters.")
+    click.echo(generate_password_hash(password))
+
+
+def get_staff_password_hash(username):
+    if on_vercel:
+        if username not in staff_usernames:
+            return None
+        return os.environ.get(f"SATYOG_STAFF_{username.upper()}_HASH")
+    with closing(connect_staff_db()) as db:
+        account = db.execute("SELECT password_hash FROM staff_accounts WHERE username = ?", (username,)).fetchone()
+    return account[0] if account else None
 
 
 @app.before_request
@@ -117,6 +138,11 @@ LOGIN_PAGE = """<!doctype html>
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
+    if on_vercel and (
+        not os.environ.get("SATYOG_SESSION_SECRET")
+        or not any(get_staff_password_hash(name) for name in staff_usernames)
+    ):
+        abort(503, "Staff sign-in is awaiting deployment configuration.")
     if session.get("staff_username"):
         return redirect(url_for("home"))
     username = ""
@@ -125,9 +151,8 @@ def login():
         verify_form_token()
         username = request.form.get("username", "").strip().lower()[:64]
         password = request.form.get("password", "")
-        with closing(connect_staff_db()) as db:
-            account = db.execute("SELECT password_hash FROM staff_accounts WHERE username = ?", (username,)).fetchone()
-        if account and 0 < len(password) <= 256 and check_password_hash(account[0], password):
+        password_hash = get_staff_password_hash(username)
+        if password_hash and 0 < len(password) <= 256 and check_password_hash(password_hash, password):
             session.clear()
             session["staff_username"] = username
             return redirect(url_for("home"), code=303)
