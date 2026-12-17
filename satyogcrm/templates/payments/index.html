@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block title %}Payments | SATYOG CRM{% endblock %}
+
+{% block page_style %}
+<style>
+            body { font: 16px system-ui; color: #1b3026; }
+            section { background: white; border-radius: 12px; padding: 18px; margin: 16px 0;
+                      overflow-x: auto; }
+            input, button { font: inherit; padding: 8px; }
+            button { background: #245d46; color: white; border: 0; border-radius: 6px; }
+            table { width: 100%; border-collapse: collapse; text-align: left; }
+            th, td { border-bottom: 1px solid #e1e8e2; padding: 9px; }
+            a { color: #245d46; }
+        </style>
+{% endblock %}
+
+{% block content %}
+<h1>Payments</h1>
+        <section>
+            <form method="get">
+                <label>Month <input type="month" name="month" value="{{ month }}" required></label>
+                <button>Show Payments</button>
+            </form>
+            <p><strong>Total received</strong> ₹{{ total|money }}</p>
+        </section>
+        <section>
+            {% if rows %}
+                <table>
+                    <thead><tr><th>Date</th><th>Student</th><th>Batch</th><th>Mode</th>
+                        <th>Amount</th><th>Action</th></tr></thead>
+                    <tbody>
+                    {% for row in rows %}
+                        <tr>
+                            <td>{{ row.paid_on|date_in }}</td>
+                            <td><a href="{{ url_for('fees', member_id=row.admission_id) }}">{{ row.name }}</a></td>
+                            <td>{{ row.batch }}</td><td>{{ row.mode }}</td><td>₹{{ row.amount|money }}</td>
+                            <td><a href="{{ url_for('receipt', payment_id=row.id) }}">Receipt</a> ·
+                            <a href="{{ url_for('edit_record', kind='payment', item_id=row.id) }}">Edit</a> ·
+                            <a href="{{ url_for('delete_record', kind='payment', item_id=row.id) }}">Delete</a></td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p>No payments recorded for this month.</p>
+            {% endif %}
+        </section>
+{% endblock %}

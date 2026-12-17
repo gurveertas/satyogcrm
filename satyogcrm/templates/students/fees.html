@@ -1,0 +1,71 @@
+{% extends "students/base.html" %}
+
+{% block student_content %}
+        <p><a href="{{ url_for('home') }}">Back to Members</a></p>
+        <h2>Fees &amp; Payments</h2>
+        <p><a href="{{ url_for('fees_reconciliation') }}">Fees Reconciliation</a></p>
+        <p>{{ member.name }} · {{ member.batch }}</p>
+
+        <section>
+            <h3>Plan Fee</h3>
+            <form method="post">
+                <label>Total fee (₹)
+                    <input name="amount" type="number" min="0" max="1000000"
+                           step="0.01" required
+                           value="{{ '%.2f'|format(fee / 100) if fee is not none else '' }}">
+                </label>
+                <button name="action" value="fee">Save Plan Fee</button>
+            </form>
+            <p><strong>Paid</strong> ₹{{ paid|money }}</p>
+            {% if fee is not none %}
+                <p><strong>Pending</strong> ₹{{ (fee - paid)|money }}</p>
+            {% endif %}
+        </section>
+
+        {% if fee is not none and fee > paid %}
+            <section>
+                <h3 id="record-payment">Record a Payment</h3>
+                <form method="post">
+                    <label>Amount received (₹)
+                        <input name="amount" type="number" min="0.01" step="0.01"
+                               max="{{ '%.2f'|format((fee - paid) / 100) }}" value="{{ split_values.get('amount', '') }}" required>
+                    </label>
+                    <label>Payment mode
+                        <select name="mode">
+                            {% for mode in modes %}
+                                <option {% if mode == split_values.get('mode') %}selected{% endif %}>{{ mode }}</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <label>Payment date
+                        <input name="paid_on" type="text" placeholder="DD/MM/YYYY" pattern="[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}" value="{{ payment_date|date_in }}" required>
+                    </label>
+                    {% include "components/split_payment_fields.html" %}
+                    <button name="action" value="payment">Save Payment</button>
+                </form>
+            </section>
+        {% endif %}
+
+        <section>
+            <h3>Payment History</h3>
+            {% if payments %}
+                <table>
+                    <thead><tr><th>Date</th><th>Mode</th><th>Amount</th><th>Action</th></tr></thead>
+                    <tbody>
+                    {% for payment in payments %}
+                        <tr>
+                            <td>{{ payment.paid_on|date_in }}</td>
+                            <td>{{ payment.mode }}</td>
+                            <td>₹{{ payment.amount|money }}</td>
+                            <td><a href="{{ url_for('receipt', payment_id=payment.id) }}">Receipt</a> ·
+                            <a href="{{ url_for('edit_record', kind='payment', item_id=payment.id) }}">Edit Payment</a> ·
+                            <a href="{{ url_for('delete_record', kind='payment', item_id=payment.id) }}">Delete</a></td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p>No payments recorded yet.</p>
+            {% endif %}
+        </section>
+{% endblock %}

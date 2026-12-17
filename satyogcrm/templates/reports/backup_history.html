@@ -1,0 +1,18 @@
+{% extends "section.html" %}
+
+{% block section_content %}
+<section>
+            <h2>Database Backup</h2>
+            <form method="post" action="{{ url_for('download_backup') }}"><button>Download Backup</button></form>
+        </section>
+        <section>
+            <h2>Recent Edits</h2>
+            <table><thead><tr><th>Time (UTC)</th><th>Record</th><th>Field</th><th>Before</th><th>After</th></tr></thead>
+                <tbody>{% for c in changes %}
+                    <tr><td>{{ c.event_time[:10]|date_in }} {{ c.event_time[11:] }}</td><td>{{ c.table_name }} #{{ c.record_id }}</td><td>{{ c.field }}</td>
+                        <td>{% if c.table_name in ('plan_fees', 'payments') and c.field == 'amount' %}₹{{ c.old_value|money }}{% else %}{{ c.old_value }}{% endif %}</td>
+                        <td>{% if c.table_name in ('plan_fees', 'payments') and c.field == 'amount' %}₹{{ c.new_value|money }}{% else %}{{ c.new_value }}{% endif %}</td></tr>
+                {% else %}<tr><td colspan="5">Edits made after this update will appear here.</td></tr>{% endfor %}</tbody>
+            </table>
+        </section>
+{% endblock %}

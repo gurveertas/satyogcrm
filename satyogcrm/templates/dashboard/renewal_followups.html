@@ -1,0 +1,29 @@
+{% extends "section.html" %}
+
+{% block section_content %}
+<p><a href="{{ url_for('renewal_followups') }}">Open follow-ups</a> ·
+           <a href="{{ url_for('renewal_followups', view='due') }}">Due today / overdue ({{ due_count }})</a> ·
+           <a href="{{ url_for('renewal_followups', view='all') }}">All statuses</a></p>
+        {% if saved %}<p role="status">Follow-up saved.</p>{% endif %}
+        {% for row in queue %}
+            <section id="followup-{{ row.id }}">
+                <h2><a href="{{ url_for('student_profile', member_id=row.member_id) }}">{{ row.name }}</a></h2>
+                <p>{{ row.batch }} · {{ row.end_date|expiry_timing(row.status,row.start_date) }}
+                   · Last valid {{ row.end_date|date_in }}
+                   {% if row.due %} · <strong>Follow-up due</strong>{% endif %}</p>
+                {% if row.draft %}
+                    <p><a href="{{ row.draft }}" target="_blank" rel="noopener noreferrer">Open WhatsApp Draft</a></p>
+                {% endif %}
+                <form method="post" action="{{ url_for('renewal_followups', view=view) }}">
+                    <input type="hidden" name="token" value="{{ token }}">
+                    <input type="hidden" name="plan_id" value="{{ row.id }}">
+                    <label>Status <select name="stage">
+                        {% for stage in stages %}<option {% if row.stage==stage %}selected{% endif %}>{{ stage }}</option>{% endfor %}
+                    </select></label>
+                    <label>Next follow-up <input name="next_on" value="{{ row.next_on|date_in }}" placeholder="DD/MM/YYYY"></label>
+                    <label>Note <input name="note" value="{{ row.note or '' }}" maxlength="500"></label>
+                    <button>Save Follow-up</button>
+                </form>
+            </section>
+        {% else %}<section><p>No students in this view.</p></section>{% endfor %}
+{% endblock %}

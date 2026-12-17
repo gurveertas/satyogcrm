@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }} | SATYOG CRM{% endblock %}
+
+{% block page_style %}
+<style>
+body { font: 16px system-ui; color: #1b3026; }
+section { background: white; padding: 18px; margin: 16px 0; border-radius: 12px; overflow-x: auto; }
+label { display: inline-grid; gap: 4px; margin: 5px; }
+input, button, select { font: inherit; padding: 8px; }
+button { background: #245d46; color: white; border: 0; border-radius: 6px; cursor: pointer; }
+a { color: #245d46; }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+th, td { padding: 8px; border-bottom: 1px solid #e1e8e2; }
+@media print {
+    .crm-sidebar, .no-print { display: none !important; }
+    .crm-shell { display: block !important; }
+    .crm-main { padding: 0 !important; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<h1>{{ title }}</h1>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% block section_content %}{% endblock %}
+{% endblock %}

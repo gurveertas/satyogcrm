@@ -1,0 +1,17 @@
+{% extends "section.html" %}
+
+{% block section_content %}
+<section>
+            <p><strong>{{ label }}</strong></p>
+            <p>{{ impact }}</p>
+            <p>Deletion is permanent.</p>
+            <form method="post">
+                <input type="hidden" name="token" value="{{ token }}">
+                {% if locked %}
+                    <label>Owner password <input type="password" name="password" autocomplete="current-password" required></label>
+                {% endif %}
+                <button style="background:#9c2525">Permanently Delete</button>
+                <a href="{{ back }}">Cancel</a>
+            </form>
+        </section>
+{% endblock %}

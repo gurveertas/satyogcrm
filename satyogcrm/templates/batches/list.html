@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}Batches | SATYOG CRM{% endblock %}
+
+{% block page_style %}
+<style>
+            body { font: 16px system-ui; color: #1b3026; background: #f3f6f3;
+                   max-width: 1060px; margin: 32px auto; padding: 0 16px; }
+            section { background: white; padding: 20px; border-radius: 12px; margin: 16px 0; overflow-x: auto; }
+            form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+            label { display: grid; gap: 5px; }
+            input, button { font: inherit; padding: 8px; }
+            button { background: #245d46; color: white; border: 0; border-radius: 6px; }
+            a { color: #245d46; }
+            table { width: 100%; border-collapse: collapse; }
+            th, td { padding: 8px; text-align: left; border-bottom: 1px solid #e1e8e2; }
+        </style>
+{% endblock %}
+
+{% block content %}
+<h1>Batch Management</h1>
+        <p><a href="{{ url_for('batch_performance') }}">View Batch Performance</a></p>
+        {% if saved %}<p role="status">Batch saved.</p>{% endif %}
+        {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+        <section>
+            <h2>{{ 'Edit Batch' if edit else 'Add Batch' }}</h2>
+            <form method="post">
+                <label>Batch name
+                    {% if edit %}<input name="name" value="{{ form.get('name', '') }}" readonly>
+                    {% else %}<select name="name" required>
+                        <option value="">Select batch</option>
+                        {% for name in batch_choices %}<option {% if name == form.get('name') %}selected{% endif %}>{{ name }}</option>{% endfor %}
+                    </select>{% endif %}
+                </label>
+                <label>Days <input name="days" placeholder="Mon, Wed, Fri" maxlength="100"
+                    required value="{{ form.get('days') or '' }}"></label>
+                <label>Start time <input type="time" name="start_time" required value="{{ form.get('start_time') or '' }}"></label>
+                <label>End time <input type="time" name="end_time" required value="{{ form.get('end_time') or '' }}"></label>
+                <label>Instructor <input name="instructor" maxlength="100" required value="{{ form.get('instructor') or '' }}"></label>
+                <label>Capacity <input type="number" name="capacity" min="1" max="9999" required value="{{ form.get('capacity') or '' }}"></label>
+                <button>Save Batch</button>
+                {% if edit %}<a href="{{ url_for('batches') }}">Cancel</a>{% endif %}
+            </form>
+        </section>
+        <section>
+            <h2>Batches</h2>
+            {% if rows %}
+            <table>
+                <thead><tr><th>Batch</th><th>Days</th><th>Time</th><th>Instructor</th>
+                    <th>Active / capacity</th><th>Action</th></tr></thead>
+                <tbody>
+                {% for row in rows %}
+                    <tr>
+                        <td>{{ row.name }}</td><td>{{ row.days or '—' }}</td>
+                        <td>{{ row.start_time ~ '–' ~ row.end_time if row.start_time else '—' }}</td>
+                        <td>{{ row.instructor or '—' }}</td>
+                        <td>{{ row.enrolled }} / {{ row.capacity or '—' }}</td>
+                        <td><a href="{{ url_for('batches', edit=row.name) }}">
+                            {{ 'Edit' if row.capacity else 'Set up' }}</a></td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            {% else %}<p>No batches yet.</p>{% endif %}
+        </section>
+{% endblock %}

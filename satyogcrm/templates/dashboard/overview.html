@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard | SATYOG CRM{% endblock %}
+
+{% block page_style %}
+<style>
+            body { font: 16px system-ui; background: #f3f6f3; color: #1b3026;
+                   max-width: 1000px; margin: 32px auto; padding: 0 16px; }
+            .cards { display: grid; gap: 12px;
+                     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+            article, section { background: white; padding: 16px; border-radius: 12px; }
+            article strong { display: block; font-size: 26px; margin-top: 6px; }
+            .cards .metric-link { display: block; height: 100%; text-decoration: none; color: inherit; }
+            .cards article:has(.metric-link):hover { background: #edf5ef; }
+            .metric-arrow { float: right; color: #57836b; }
+            .followup-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+            .followup-tab {
+                display: inline-flex; min-height: 42px; align-items: center; gap: 6px;
+                padding: 8px 12px; border: 1px solid #d6e1d7; border-radius: 8px;
+                text-decoration: none; font-weight: 650;
+            }
+            .followup-tab:hover { background: #edf5ef; }
+            .followup-tab[aria-current="page"] { background: #245d46; color: white; border-color: #245d46; }
+            section { margin-top: 20px; overflow-x: auto; }
+            table { width: 100%; border-collapse: collapse; text-align: left; }
+            th, td { padding: 10px; border-bottom: 1px solid #e1e8e2; }
+            a { color: #245d46; }
+            .dashboard-shortcuts { display: grid; gap: 10px; margin: 0 0 22px; }
+            .shortcut-row { display: flex; flex-wrap: wrap; gap: 8px; }
+            .dashboard-shortcuts .shortcut {
+                display: inline-flex; align-items: center; gap: 8px; min-height: 44px;
+                padding: 8px 14px; border: 1px solid #cddbd2; border-radius: 9px;
+                background: white; color: #174331; font-size: .9rem; font-weight: 650;
+                text-decoration: none; line-height: 1.35;
+            }
+            .dashboard-shortcuts .shortcut:hover { background: #e6f0e9; border-color: #779a84; }
+            .dashboard-shortcuts .shortcut-primary { background: #245d46; color: white; border-color: #245d46; }
+            .dashboard-shortcuts .shortcut-primary:hover { background: #174331; color: white; }
+            .shortcut-count {
+                min-width: 24px; padding: 2px 6px; border-radius: 999px; text-align: center;
+                background: #e6f0e9; color: #174331; font-size: .8rem; font-variant-numeric: tabular-nums;
+            }
+            .shortcut-count.is-due { background: #fce9d0; color: #713a14; }
+            @media (max-width: 540px) {
+                .shortcut-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+                .dashboard-shortcuts .shortcut { padding: 8px 10px; justify-content: space-between; }
+            }
+        </style>
+{% endblock %}
+
+{% block content %}
+<h1>SATYOG CRM Dashboard</h1>
+        <nav class="dashboard-shortcuts" aria-label="Dashboard shortcuts">
+            <div class="shortcut-row" role="group" aria-label="Daily actions">
+                <a class="shortcut shortcut-primary" href="{{ url_for('home', _anchor='new-admission') }}">New Admission</a>
+                <a class="shortcut" href="{{ url_for('attendance') }}">Mark Attendance</a>
+                <a class="shortcut" href="{{ url_for('enquiries', _anchor='new-enquiry') }}">Add Enquiry</a>
+            </div>
+            <div class="shortcut-row" role="group" aria-label="Follow-up shortcuts">
+                <a class="shortcut" href="{{ url_for('renewal_followups', view='due') }}">Renewal follow-ups due
+                    <span class="shortcut-count{% if renewal_due %} is-due{% endif %}">{{ renewal_due }}</span></a>
+                <a class="shortcut" href="{{ url_for('home', status='Expiring Soon', _anchor='student-list') }}">Expiring in 7 days</a>
+                <a class="shortcut" href="{{ url_for('home', dues=1, _anchor='student-list') }}">Students with pending fees</a>
+                <a class="shortcut" href="{{ url_for('fees_reconciliation') }}">Fees reconciliation</a>
+                <a class="shortcut" href="#due-enquiries">Due enquiries
+                    <span class="shortcut-count{% if due_enquiries %} is-due{% endif %}">{{ due_enquiries|length }}</span></a>
+            </div>
+        </nav>
+
+        <div class="cards">
+            <article>Aaj ke admissions<strong>{{ counts['Aaj ke admissions'] }}</strong></article>
+            <article><a class="metric-link" href="{{ url_for('home', status='Active', _anchor='student-list') }}">
+                Active today <span class="metric-arrow" aria-hidden="true">↗</span><strong>{{ counts['Active members'] }}</strong></a></article>
+            <article><a class="metric-link" href="{{ url_for('dashboard', followup='expiring', _anchor='dashboard-followups') }}">
+                Expiring soon <span class="metric-arrow" aria-hidden="true">↗</span><strong>{{ counts['Expiring soon'] }}</strong></a></article>
+            <article><a class="metric-link" href="{{ url_for('dashboard', followup='due', _anchor='dashboard-followups') }}">
+                Renewals due <span class="metric-arrow" aria-hidden="true">↗</span><strong>{{ renewal_due }}</strong></a></article>
+            <article><a class="metric-link" href="{{ url_for('dashboard', followup='expired', _anchor='dashboard-followups') }}">
+                Expired <span class="metric-arrow" aria-hidden="true">↗</span><strong>{{ counts['Expired'] }}</strong></a></article>
+            <article><a class="metric-link" href="{{ url_for('home', status='Frozen', _anchor='student-list') }}">
+                Frozen <span class="metric-arrow" aria-hidden="true">↗</span><strong>{{ counts['Frozen'] }}</strong></a></article>
+            <article><a class="metric-link" href="{{ url_for('home', dues=1, _anchor='student-list') }}">
+                Pending fees <span class="metric-arrow" aria-hidden="true">↗</span><strong>₹{{ pending_total|money }}</strong></a></article>
+        </div>
+
+        <section id="dashboard-followups">
+            <h2>Follow-ups</h2>
+            <nav class="followup-tabs" aria-label="Filter follow-ups">
+                {% for key, (label, items) in followup_tabs.items() %}
+                    <a class="followup-tab" href="{{ url_for('dashboard', followup=key, _anchor='dashboard-followups') }}"
+                       {% if key == selected_tab %}aria-current="page"{% endif %}>{{ label }} ({{ items|length }})</a>
+                {% endfor %}
+            </nav>
+            {% if selected_tab == 'due' %}
+                <p>Scheduled renewal follow-ups due today or overdue.
+                   <a href="{{ url_for('renewal_followups', view='due') }}">Open tracker</a></p>
+            {% endif %}
+            {% if followups %}
+                <table>
+                    <thead>
+                        <tr><th>Member</th><th>Last valid date</th>
+                            <th>Status</th><th>Pending fees</th><th>Reminder</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for row, status, balance, reminder, needs_reminder in followups %}
+                            <tr>
+                                <td><a href="{{ url_for('fees', member_id=row.id) }}">
+                                    {{ row.name }}
+                                </a></td>
+                                <td>{{ row.end_date|date_in }}</td>
+                                <td><span class="status-pill status-{{ status|lower|replace(' ', '-') }}">{{ status }}</span>
+                                    <small class="status-caption">{{ row.end_date|expiry_timing(status, row.start_date) }}</small>
+                                    {% if selected_tab == 'due' %}<small class="status-caption">Due {{ due_by_plan[row.id]|date_in }}</small>{% endif %}
+                                </td>
+                                <td>
+                                    {% if balance is none %}Fee not set
+                                    {% else %}₹{{ balance|money }}{% endif %}
+                                </td>
+                                <td>
+                                    {% if reminder %}
+                                        <a href="{{ reminder }}" target="_blank" rel="noopener noreferrer">
+                                            Open WhatsApp Draft
+                                        </a>
+                                    {% elif needs_reminder %}
+                                        Check WhatsApp number
+                                    {% else %}
+                                        Renewal scheduled
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p>No follow-ups in this view.</p>
+            {% endif %}
+        </section>
+        <section id="due-enquiries">
+            <h2>Due Enquiries</h2>
+            {% for lead in due_enquiries %}
+                <p><a href="{{ url_for('enquiries', edit=lead.id) }}">{{ lead.name }}</a> · {{ lead.followup_date|date_in }}</p>
+            {% else %}<p>No enquiry follow-ups due today.</p>{% endfor %}
+        </section>
+{% endblock %}

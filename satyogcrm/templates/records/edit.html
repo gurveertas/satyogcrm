@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }} | SATYOG CRM{% endblock %}
+
+{% block page_style %}
+<style>
+    body { font: 16px system-ui; max-width: 640px; margin: 32px auto;
+           padding: 0 16px; background: #f3f6f3; color: #1b3026; }
+    form { display: grid; gap: 14px; background: white; border-radius: 12px; padding: 20px; }
+    label { display: grid; gap: 5px; }
+    input, select, button { font: inherit; padding: 9px; }
+    button { background: #245d46; color: white; border: 0; border-radius: 6px; }
+    a { color: #245d46; }
+</style>
+{% endblock %}
+
+{% block content %}
+<a href="{{ back }}">Back</a>
+<h1>{{ title }}</h1>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+<form method="post">
+    {% for key, label, kind in fields %}
+        <label>{{ label }}
+            {% if key == 'batch' %}
+                <select name="batch" required>
+                    <option value="">Select batch</option>
+                    {% for name in batch_choices %}
+                        <option {% if name == values[key] %}selected{% endif %}>{{ name }}</option>
+                    {% endfor %}
+                </select>
+            {% elif kind == 'select' %}
+                <select name="{{ key }}">
+                    {% for mode in modes %}
+                        <option {% if mode == values[key] %}selected{% endif %}>{{ mode }}</option>
+                    {% endfor %}
+                </select>
+            {% else %}
+                <input name="{{ key }}" type="{{ 'text' if kind == 'date' else kind }}"
+                       value="{{ (values.get(key, '')|date_in) if kind == 'date' else values.get(key, '') }}" required
+                       {% if kind == 'date' %}inputmode="numeric" placeholder="DD/MM/YYYY"
+                       pattern="[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}"{% endif %}
+                       {% if kind == 'number' %}step="0.01" min="0.01"{% endif %}
+                       >
+            {% endif %}
+        </label>
+    {% endfor %}
+    {% if title == 'Edit Payment' %}{% include "components/split_payment_fields.html" %}{% endif %}
+    <button>Save Changes</button>
+</form>
+{% endblock %}

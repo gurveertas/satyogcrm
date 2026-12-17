@@ -1,0 +1,15 @@
+{% extends "section.html" %}
+
+{% block section_content %}
+<section>
+            <p>{{ rows|length }} plan(s) without a verified total fee. Amount received is shown from saved payments.</p>
+            <table>
+                <thead><tr><th>Student</th><th>Batch</th><th>Plan dates</th><th>Received</th><th>Action</th></tr></thead>
+                <tbody>{% for row in rows %}
+                    <tr><td><a href="{{ url_for('student_profile', member_id=row.member_id) }}">{{ row.name }}</a></td>
+                        <td>{{ row.batch }}</td><td>{{ row.start_date|date_in }} to {{ row.end_date|date_in }}</td>
+                        <td>₹{{ row.paid|money }}</td><td><a href="{{ url_for('fees', member_id=row.id) }}">Set Plan Fee</a></td></tr>
+                {% else %}<tr><td colspan="5">All plans have a total fee.</td></tr>{% endfor %}</tbody>
+            </table>
+        </section>
+{% endblock %}

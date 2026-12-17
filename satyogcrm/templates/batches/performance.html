@@ -1,0 +1,46 @@
+{% extends "section.html" %}
+
+{% block section_content %}
+<p><a href="{{ url_for('batches') }}">Batch settings</a></p>
+        <section>
+            <form method="get">
+                <label>Attendance month <input name="month" type="month" value="{{ month }}" required></label>
+                <button>Show Month</button>
+            </form>
+            <p>Active students and seats reflect today. Attendance rate uses present marks divided by all recorded marks in the selected month.</p>
+            <table>
+                <thead><tr><th>Batch</th><th>Active today</th><th>Capacity</th><th>Seats available</th>
+                    <th>Recorded class days</th><th>Attendance rate</th></tr></thead>
+                <tbody>{% for row in rows %}
+                    <tr><th scope="row">{{ row.name }}</th>
+                        <td><a href="{{ url_for('batch_performance', month=month, batch=row.name, _anchor='batch-roster') }}">{{ row.active }}</a></td>
+                        <td>{% if row.capacity is none %}<a href="{{ url_for('batches', edit=row.name) }}">Set capacity</a>{% else %}{{ row.capacity }}{% endif %}</td>
+                        <td>{{ row.seats if row.seats is not none else '—' }}
+                            {% if row.over %} · Over by {{ row.over }}{% endif %}</td>
+                        <td>{{ row.classes }}</td>
+                        <td>{% if row.rate is none %}No attendance recorded
+                            {% else %}{{ '%.1f'|format(row.rate) }}% · {{ row.present }}/{{ row.recorded }} present{% endif %}</td>
+                    </tr>
+                {% else %}<tr><td colspan="6">No batches yet.</td></tr>{% endfor %}</tbody>
+            </table>
+        </section>
+        {% if unmatched %}
+        <section>
+            <h2>Active students with an older batch label</h2>
+            {% for plan in unmatched %}
+                <p><a href="{{ url_for('edit_record', kind='plan', item_id=plan.id) }}">{{ plan.name }}</a> · {{ plan.batch }} · Assign batch</p>
+            {% endfor %}
+        </section>
+        {% endif %}
+        {% if chosen %}
+        <section id="batch-roster">
+            <h2>{{ chosen }} · Active students today</h2>
+            <table><thead><tr><th>Student</th><th>WhatsApp</th><th>Last valid date</th></tr></thead>
+                <tbody>{% for student in students %}
+                    <tr><td><a href="{{ url_for('student_profile', member_id=student.member_id) }}">{{ student.name }}</a></td>
+                        <td>{{ student.phone }}</td><td>{{ student.end_date|date_in }}</td></tr>
+                {% else %}<tr><td colspan="3">No active students in this batch today.</td></tr>{% endfor %}</tbody>
+            </table>
+        </section>
+        {% endif %}
+{% endblock %}

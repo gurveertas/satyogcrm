@@ -1,0 +1,21 @@
+{% extends "section.html" %}
+
+{% block section_content %}
+<section>
+          <form method="post">
+            {% if form.get('id') %}<input type="hidden" name="id" value="{{ form.id }}">{% endif %}
+            <label>Plan name <input name="name" required maxlength="80" value="{{ form.get('name', '') }}"></label>
+            <label>Validity (days) <input type="number" name="days" min="1" max="3650" required value="{{ form.get('days', '') }}"></label>
+            <label>Classes (optional) <input type="number" name="class_limit" min="1" max="1000" value="{{ form.get('class_limit') or '' }}"></label>
+            <label>Fee (₹) <input type="number" name="fee" min="0" step=".01" required value="{{ form.get('fee', '') }}"></label>
+            <button>Save Plan</button>
+          </form>
+        </section>
+        <section>
+          <table><thead><tr><th>Plan</th><th>Days</th><th>Classes</th><th>Fee</th><th>Action</th></tr></thead>
+          <tbody>{% for p in presets %}
+            <tr><td>{{ p.name }}</td><td>{{ p.days }}</td><td>{{ p.class_limit or '—' }}</td>
+                <td>₹{{ p.fee|money }}</td><td><a href="{{ url_for('plan_catalog', edit=p.id) }}">Edit</a></td></tr>
+          {% else %}<tr><td colspan="5">Add your first membership plan.</td></tr>{% endfor %}</tbody></table>
+        </section>
+{% endblock %}

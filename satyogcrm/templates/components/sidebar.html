@@ -1,0 +1,45 @@
+<aside class="crm-sidebar">
+        <div class="crm-sidebar-heading">
+            <span class="crm-brand">SATYOG CRM</span>
+            <button class="crm-menu-toggle" type="button" aria-controls="crm-navigation"
+                    aria-expanded="true" hidden>Menu</button>
+        </div>
+        <nav id="crm-navigation" aria-label="Main navigation">
+            {% for group, links in crm_navigation %}
+                <div class="crm-nav-group" role="group" aria-label="{{ group }}">
+                    <h2>{{ group }}</h2>
+                    {% for endpoint, label in links %}
+                        <a href="{{ url_for(endpoint) }}"
+                           {% if endpoint == crm_section %}class="is-active"
+                               {% if request.endpoint == endpoint %}aria-current="page"{% endif %}
+                           {% endif %}>{{ label }}</a>
+                    {% endfor %}
+                </div>
+            {% endfor %}
+            <form method="post" action="{{ url_for('logout') }}">
+                <input type="hidden" name="token" value="{{ logout_token }}">
+                <button type="submit">Sign out</button>
+            </form>
+        </nav>
+        <script>
+            (() => {
+                const toggle = document.querySelector('.crm-menu-toggle');
+                const sidebar = toggle.closest('aside');
+                const narrow = window.matchMedia('(max-width: 760px)');
+                function setCollapsed(collapsed) {
+                    sidebar.dataset.collapsed = String(collapsed);
+                    toggle.setAttribute('aria-expanded', String(!collapsed));
+                }
+                toggle.hidden = false;
+                setCollapsed(narrow.matches);
+                narrow.addEventListener('change', () => setCollapsed(narrow.matches));
+                toggle.addEventListener('click', () => setCollapsed(sidebar.dataset.collapsed !== 'true'));
+                sidebar.addEventListener('keydown', event => {
+                    if (event.key === 'Escape' && narrow.matches && sidebar.dataset.collapsed === 'false') {
+                        setCollapsed(true);
+                        toggle.focus();
+                    }
+                });
+            })();
+        </script>
+    </aside>

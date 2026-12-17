@@ -1,0 +1,18 @@
+{% extends "section.html" %}
+
+{% block section_content %}
+<section>
+          <form><label>Month <input type="month" name="month" required value="{{ month }}"></label>
+            <button>Show Report</button></form>
+          <ul>
+            <li>Collections ₹{{ totals.collections|money }}</li>
+            <li>Attendance check-ins {{ totals.attended }}</li>
+            <li>New enquiries {{ totals.enquiries }} · Enquiries converted this month {{ totals.joined }}</li>
+            <li>Current pending fees across all months ₹{{ totals.dues|money }}</li>
+          </ul>
+          <a href="{{ url_for('report_csv', kind='collections', month=month) }}">Collections CSV</a> ·
+          <a href="{{ url_for('report_csv', kind='attendance', month=month) }}">Attendance CSV</a> ·
+          <a href="{{ url_for('report_csv', kind='dues', month=month) }}">Pending Fees CSV</a> ·
+          <a href="{{ url_for('report_csv', kind='enquiries', month=month) }}">Enquiries CSV</a>
+        </section>
+{% endblock %}

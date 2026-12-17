@@ -1,0 +1,47 @@
+<label>Total Fee (₹)
+    <input name="total_fee" type="number" min="0" max="1000000" step=".01"
+           value="{{ form.get('total_fee', '') }}" placeholder="Optional">
+</label>
+<label>Received Fee (₹)
+    <input name="received_fee" type="number" min="0" max="1000000" step=".01"
+           value="{{ form.get('received_fee', '') }}" placeholder="0">
+</label>
+<label>Payment Date
+    <input name="payment_date" type="text" placeholder="DD/MM/YYYY" pattern="[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}"
+           value="{{ form.get('payment_date', today)|date_in }}">
+</label>
+<label>Payment Mode
+    <select name="payment_mode">
+        {% for mode in modes %}
+            <option {% if mode == form.get('payment_mode', 'Unspecified') %}selected{% endif %}>{{ mode }}</option>
+        {% endfor %}
+    </select>
+</label>
+{% include "components/split_payment_fields.html" %}
+<label>Pending Fee <output class="pending-fee" aria-live="polite">—</output></label>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const output = document.querySelector('.pending-fee');
+    if (!output) return;
+    const form = output.closest('form');
+    const {total_fee: total, received_fee: received, payment_date: paymentDate, preset} = form.elements;
+    const currency = new Intl.NumberFormat('en-IN', {style: 'currency', currency: 'INR'});
+    function refreshPending() {
+        const presetFee = preset.selectedOptions[0].dataset.fee;
+        const fee = total.value || presetFee || '';
+        const receivedPaise = Math.round(Number(received.value || '0') * 100);
+        const duePaise = Math.round(Number(fee) * 100) - receivedPaise;
+        paymentDate.required = receivedPaise > 0;
+        received.setCustomValidity(fee === '' && receivedPaise > 0 ? 'Enter the total fee first.'
+            : duePaise < 0 ? 'Received fee cannot exceed total fee.' : '');
+        output.textContent = fee === '' || duePaise < 0 ? '—' : currency.format(duePaise / 100);
+    }
+    preset.addEventListener('change', () => {
+        total.value = preset.selectedOptions[0].dataset.fee || '';
+        refreshPending();
+    });
+    total.addEventListener('input', refreshPending);
+    received.addEventListener('input', refreshPending);
+    refreshPending();
+});
+</script>

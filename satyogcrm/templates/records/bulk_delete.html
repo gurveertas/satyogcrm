@@ -1,0 +1,24 @@
+{% extends "section.html" %}
+
+{% block section_content %}
+<section>
+            <h2>{{ students|length }} selected student(s)</h2>
+            <p>Permanently removes {{ plan_count }} plan(s), {{ payment_count }} payment(s)
+               and {{ attendance_count }} attendance entry/entries. Linked enquiries will be closed.</p>
+            <table>
+                <thead><tr><th>Student</th><th>Mobile</th><th>Joined</th></tr></thead>
+                <tbody>{% for student in students %}
+                    <tr><td>{{ student.name }}</td><td>{{ student.phone }}</td><td>{{ student.joined_on|date_in }}</td></tr>
+                {% endfor %}</tbody>
+            </table>
+            <form method="post">
+                <input type="hidden" name="token" value="{{ token }}">
+                {% for student in students %}<input type="hidden" name="student_ids" value="{{ student.id }}">{% endfor %}
+                {% if locked %}
+                    <label>Owner password <input type="password" name="password" autocomplete="current-password" required></label>
+                {% endif %}
+                <button name="action" value="confirm" style="background:#9c2525">Permanently Delete Selected</button>
+                <a href="{{ back }}">Cancel</a>
+            </form>
+        </section>
+{% endblock %}

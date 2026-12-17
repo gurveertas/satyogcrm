@@ -1,0 +1,32 @@
+<div class="split-payment">
+    <label>Online / UPI received (₹)
+        <input name="online_amount" type="number" min="0" step="0.01"
+               value="{{ split_values.get('online_amount', '') }}">
+    </label>
+    <label>Cash received (₹) <output class="cash-amount" aria-live="polite">—</output></label>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const split = document.querySelector('.split-payment');
+    if (!split) return;
+    const fields = split.closest('form').elements;
+    const mode = fields.payment_mode || fields.mode;
+    const total = fields.received_fee || fields.amount;
+    const online = fields.online_amount;
+    const cash = split.querySelector('.cash-amount');
+    const currency = new Intl.NumberFormat('en-IN', {style: 'currency', currency: 'INR'});
+    function updateSplit() {
+        const mixed = mode.value === 'Cash + Online';
+        split.hidden = !mixed;
+        online.disabled = !mixed;
+        online.required = mixed && Number(total.value) > 0;
+        online.max = total.value || '0';
+        const totalPaise = Math.round(Number(total.value) * 100);
+        const onlinePaise = Math.round(Number(online.value) * 100);
+        cash.textContent = online.value === '' || onlinePaise > totalPaise
+            ? '—' : currency.format((totalPaise - onlinePaise) / 100);
+    }
+    for (const field of [mode, total, online]) field.addEventListener('input', updateSplit);
+    updateSplit();
+});
+</script>

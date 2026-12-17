@@ -28,33 +28,44 @@ SATYOG CRM is an internal web app for SATYOG Yoga Studio. Staff use it to track 
 
 | Path | Purpose |
 | --- | --- |
-| [`app.py`](app.py) | Main Flask application. Contains routes, inline Jinja templates, CSS and JavaScript, business rules, reporting queries, and database initialization. |
-| [`pyproject.toml`](pyproject.toml) | Declares Python 3.12 or later, Flask 3.1 through the 3.x series, and the Vercel entry point. |
-| [`app-before-renewal.py`](app-before-renewal.py) | Earlier copy covering admissions, fees, and the dashboard. The configured application entry point is `app:app`. |
-| `studio.db` | SQLite database that the main app opens beside `app.py`. |
-| `studio-backup-*.db` | Database snapshots tracked in the repository. |
-| `floorplan/index.html` | Local interactive code map from the project review. The floorplan directory is Git-ignored. |
+| [`app.py`](app.py) | WSGI entry point. Registers the feature modules and starts the local server when run as a script. |
+| [`satyogcrm/core/`](satyogcrm/core/) | Flask configuration, shared validation and formatting, and navigation context. |
+| [`satyogcrm/routes/`](satyogcrm/routes/) | Request handlers organized by feature, including sign-in, students, memberships, payments, attendance, and reports. |
+| [`satyogcrm/services/`](satyogcrm/services/) | Shared billing operations and class batch rules. |
+| [`satyogcrm/db/`](satyogcrm/db/) | MongoDB persistence, the in-memory reporting schema, and commands to import legacy studio and staff records. |
+| [`satyogcrm/templates/`](satyogcrm/templates/) | Jinja pages grouped by feature, with a base layout and shared components. |
+| [`pyproject.toml`](pyproject.toml) | Declares Python 3.12 or later, Flask, PyMongo, and the Vercel entry point. |
+| `studio.db` | Legacy studio SQLite file. Use it as a migration source if it contains the records you want to keep. |
 
 ## Run locally on Windows
 
-Use Python 3.12 or later. Create a virtual environment and install Flask from the repository root:
+Use Python 3.12 or later and MongoDB 5.0 or later on a replica set or sharded cluster, such as MongoDB Atlas. Run these commands from the repository root:
 
 ```powershell
 py -m venv .venv
-.\.venv\Scripts\python.exe -m pip install 'Flask>=3.1,<4.0'
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+Copy-Item .env.example .env
 ```
 
-The app always opens `studio.db` beside `app.py`. If you want to explore with a fresh database, copy `app.py` into a separate writable folder and run that copy using the same virtual environment. The initialization code creates the database there. To use the database in the checkout, run:
+Fill in `MONGODB_URI`, `SATYOG_SESSION_SECRET`, and `SATYOG_OWNER_PASSWORD` in `.env`. Values already set in the process environment take precedence. For a hosted deployment, set the variables in the hosting platform instead. To carry over existing studio records, run the migration before entering new data:
+
+```powershell
+.\.venv\Scripts\python.exe -m flask --app app migrate-sqlite studio.db
+```
+
+You can supply a downloaded `.db` studio backup in place of `studio.db`. The command opens the source read-only and refuses to overwrite an existing MongoDB studio dataset. Use a different `MONGODB_DATABASE` name to try the migration against an empty destination. For a fresh studio, skip the migration.
+
+Set up staff access using one of the options below, then start Flask:
 
 ```powershell
 .\.venv\Scripts\python.exe app.py
 ```
 
-Open [the local CRM](http://127.0.0.1:5000/) and press `Ctrl+C` in the terminal to stop the server. Direct startup initializes tables and runs database updates, including batch normalization and a payment migration. Running against an existing `studio.db` can therefore update it during startup.
+Open [the local CRM](http://127.0.0.1:5000/) and press `Ctrl+C` in the terminal to stop the server.
 
 ### Staff sign-in
 
-For a fresh checkout, seed the staff accounts once before signing in:
+To create new staff accounts in MongoDB, run:
 
 ```powershell
 .\.venv\Scripts\python.exe -m flask --app app seed-staff
@@ -62,7 +73,7 @@ For a fresh checkout, seed the staff accounts once before signing in:
 
 The command creates `user1`, `user2`, and `user3` with separate randomly generated passwords, printed when each account is created. Save those credentials securely. Running the command again preserves existing accounts and passwords. All three accounts have the same staff access. The owner dashboard still requires the separate owner password. Use **Sign out** in the sidebar to end both staff and owner access for the session.
 
-Password hashes are stored in the Git-ignored `instance/staff.db`, separate from student records. A backup downloaded through **Records** contains studio data. Back up the staff database separately if you need to preserve staff accounts.
+On a local installation that already has an `instance/staff.db`, you can retain the existing passwords by running `.\.venv\Scripts\python.exe -m flask --app app migrate-staff instance/staff.db` before seeding. This copies password hashes to MongoDB and preserves any existing MongoDB accounts. A backup downloaded through **Records** contains studio data. Use your database backup process for the separate `staff_accounts` collection.
 
 ## Main screens
 
@@ -92,7 +103,7 @@ Password hashes are stored in the Git-ignored `instance/staff.db`, separate from
 - **Class operations.** Attendance records tie a student to a class date and batch. Batches have their own schedule records. Enquiries can link to the admission created when a prospective student joins.
 - **Supporting records.** Additional tables track plan choices, freezes, renewal reporting and follow-ups, grouped receipts, and selected record changes.
 
-There is one local SQLite file and no separate database service in the repository. Flask renders the pages on the server. The WhatsApp handoff uses a link that opens a prefilled message for a person to send.
+MongoDB stores studio rows as individual documents in `studio_records`, keyed by record type and its existing identifier. Staff hashes live in `staff_accounts` and short-lived CSV previews in `import_previews`. The app builds a short-lived, in-memory SQLite projection from MongoDB for existing joins, reports, validation, and backup downloads. It publishes changed records back to MongoDB in a transaction and rejects competing updates with an HTTP 409. The projection loads the studio dataset for each query session, so this design is intended for a small studio dataset.
 
 ## Imports, exports, and backups
 
@@ -103,22 +114,17 @@ There is one local SQLite file and no separate database service in the repositor
 ## Deployment and access
 
 - Running `app.py` directly binds Flask to `127.0.0.1:5000`. The repository also declares a Vercel entry point. A hosted deployment was not verified for this review.
-- Database initialization and updates run under direct script startup. A deployment that imports `app:app` needs an initialized, writable database and a way to persist changes between runs.
+- Configure `MONGODB_URI` and optionally `MONGODB_DATABASE` in the deployment environment. Use a MongoDB account with read/write access to the selected database. Vercel must be able to reach that MongoDB deployment. Run the legacy migration once against the configured destination if needed.
 - CRM pages, data changes, exports, and backups require staff sign-in. The owner dashboard and certain sensitive actions retain their separate access checks.
 - Set `SATYOG_SESSION_SECRET` to a stable, randomly generated secret shared across workers in a hosted deployment. Without it, the app creates a new session key on each process start. Set `SATYOG_HTTPS=1` when serving the app exclusively over HTTPS to secure the session cookie.
-- A deployment on a writable host needs to persist both the studio database and `instance/staff.db`. The studio SQLite file and three backups are tracked in Git. Check their contents and sharing permissions before distributing the repository.
+- Set `SATYOG_OWNER_PASSWORD` for a shared deployment. The legacy SQLite studio file is tracked in Git. Check its contents and sharing permissions before distributing the repository.
 
 ### Staff sign-in on Vercel
 
-Vercel Functions have a read-only application filesystem. The hosted login reads staff password hashes from environment variables. Local sign-in continues to use `instance/staff.db`.
+Both local and hosted sign-in look up password hashes in MongoDB's `staff_accounts` collection.
 
-1. For each hosted staff account, run the command below and enter a distinct password of at least 16 characters. Copy the printed hash into `SATYOG_STAFF_USER1_HASH`, `SATYOG_STAFF_USER2_HASH`, or `SATYOG_STAFF_USER3_HASH` in the Vercel project's Environment Variables. Set only the accounts you want to enable.
+1. Set `MONGODB_URI`, `MONGODB_DATABASE`, and `SATYOG_SESSION_SECRET` in Vercel's Production environment. To share existing accounts and studio records, use the same MongoDB cluster and database name as your local app.
+2. If the destination has no staff accounts, run `python -m flask --app app seed-staff` with your environment pointed at that database. The command keeps existing passwords. Use distinct staff passwords for the hosted CRM.
+3. Deploy the updated code. You can remove the old per-user Vercel hash variables once the new deployment is serving traffic.
 
-   ```powershell
-   .\.venv\Scripts\python.exe -m flask --app app staff-password-hash
-   ```
-
-2. Set `SATYOG_SESSION_SECRET` to a random value in the same Vercel environment. Generate one with `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
-3. Redeploy after saving the variables. Use the original password you entered when signing in.
-
-This configures staff login only. The CRM still uses SQLite for studio data and requires persistent writable storage for changes to student records, payments, and attendance. Vercel Function scratch space cannot provide that persistence. [Vercel filesystem support](https://vercel.com/docs/functions/runtimes#file-system-support)
+MongoDB holds live student, payment, and attendance data. The Vercel Function filesystem is used only for temporary backup generation. [Vercel filesystem support](https://vercel.com/docs/functions/runtimes#file-system-support)

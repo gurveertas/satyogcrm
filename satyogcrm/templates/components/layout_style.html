@@ -1,0 +1,41 @@
+<style>
+body { margin: 0; padding: 0; max-width: none; background: #f3f6f3; }
+.crm-shell, .crm-shell * { box-sizing: border-box; }
+.crm-shell { display: grid; grid-template-columns: 218px minmax(0, 1fr); min-height: 100vh; }
+.crm-sidebar { position: sticky; top: 0; align-self: start; min-height: 100vh;
+               padding: 24px 14px; background: #173d2e; color: white;
+               overflow-y: auto; max-height: 100vh; }
+.crm-brand { display: block; padding: 4px 10px; font-weight: 750; letter-spacing: .04em; }
+.crm-sidebar-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.crm-sidebar .crm-menu-toggle { display: none; }
+.crm-sidebar nav { display: grid; gap: 12px; }
+.crm-nav-group { display: grid; gap: 2px; }
+.crm-nav-group h2 { margin: 0 10px 3px; color: #b4d0c0; font-size: .74rem; font-weight: 650; letter-spacing: .04em; }
+.crm-sidebar nav a { display: block; padding: 9px 10px; border-radius: 8px;
+                     color: #eef8f0; text-decoration: none; }
+.crm-sidebar nav a:hover, .crm-sidebar nav a.is-active { background: #37624c; color: white; }
+.crm-main { min-width: 0; width: 100%; max-width: 1440px; margin: 0 auto; padding: 22px 30px; }
+.status-pill { display: inline-block; padding: 3px 9px; border-radius: 999px;
+               line-height: 1.35; white-space: nowrap; font-size: .84rem; font-weight: 650;
+               background: #edf2f0; color: #344d41; }
+.status-active { background: #e4f3e8; color: #205b36; }
+.status-expiring-soon { background: #fff0d5; color: #70400c; }
+.status-expired { background: #fbe5e5; color: #862529; }
+.status-frozen, .status-upcoming { background: #e6edf7; color: #344f76; }
+.status-caption { display: block; margin-top: 4px; color: #52675a; }
+.crm-main :focus-visible, .crm-sidebar :focus-visible { outline: 2px solid #b57620; outline-offset: 3px; }
+@media (max-width: 760px) {
+    .crm-shell { grid-template-columns: minmax(0, 1fr); }
+    .crm-sidebar { min-height: 0; z-index: 2; padding: 8px 12px; max-height: 65vh; }
+    .crm-sidebar-heading { margin-bottom: 0; }
+    .crm-brand { padding: 0 6px; }
+    .crm-sidebar .crm-menu-toggle:not([hidden]) {
+        display: inline-block; font: inherit; font-weight: 650; color: white;
+        background: #37624c; border: 1px solid #49775e; border-radius: 7px;
+        padding: 7px 12px; cursor: pointer;
+    }
+    .crm-sidebar nav { padding-top: 10px; }
+    .crm-sidebar[data-collapsed="true"] nav { display: none; }
+    .crm-main { padding: 14px; }
+}
+</style>

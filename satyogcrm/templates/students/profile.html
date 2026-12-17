@@ -1,0 +1,118 @@
+{% extends "section.html" %}
+
+{% block section_content %}
+<style>
+            .student-actions { display: flex; flex-wrap: wrap; gap: 10px 16px; margin: 12px 0; }
+            .student-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+            .student-cards section { margin: 0; }
+            .student-cards strong { display: block; margin-top: 6px; font-size: 22px; }
+            .student-cards small { display: block; margin-top: 6px; }
+            .profile-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+            .profile-action, .profile-tab { display: inline-flex; align-items: center; min-height: 42px;
+                padding: 8px 12px; border: 1px solid #cddbd2; border-radius: 8px;
+                background: white; text-decoration: none; font-weight: 650; }
+            .profile-action:hover, .profile-tab:hover { background: #e6f0e9; }
+            .profile-action.primary, .profile-tab[aria-current="page"] { background: #245d46; color: white; border-color: #245d46; }
+            .profile-actions-extra { display: flex; flex-wrap: wrap; gap: 12px; }
+            .profile-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; margin-bottom: 14px; }
+        </style>
+        <p class="profile-meta">{{ student.phone }} · {{ current.batch }} · Joined {{ student.joined_on|date_in }}
+            · {{ plans|length - 1 }} renewal(s)
+            <span class="status-pill status-{{ current_status|lower|replace(' ', '-') }}">{{ current_status }}</span>
+            <span>{{ current.end_date|expiry_timing(current_status,current.start_date) }}</span></p>
+        <div class="student-actions">
+            <a class="profile-action primary" href="{{ url_for('renew', member_id=student.id) }}">Renew Plan</a>
+            {% set can_record = current.fee is not none and current.fee > current.paid %}
+            <a class="profile-action" href="{{ url_for('fees', member_id=current.id, _anchor='record-payment' if can_record else none) }}">
+                {{ 'Record Payment' if can_record else 'Fees & Payments' }}
+            </a>
+            <a class="profile-action" href="{{ url_for('edit_record', kind='student', item_id=student.id) }}">Edit Student</a>
+        </div>
+        <div class="profile-actions-extra">
+            <a href="{{ url_for('home', _anchor='student-list') }}">All Students</a>
+            <a href="{{ url_for('delete_record', kind='student', item_id=student.id) }}">Delete Student</a>
+        </div>
+        <nav class="profile-tabs" aria-label="Student profile sections">
+            {% for key, label in profile_tabs.items() %}
+                <a class="profile-tab" href="{{ url_for('student_profile', member_id=student.id, tab=key) }}"
+                    {% if selected_tab == key %}aria-current="page"{% endif %}>{{ label }}</a>
+            {% endfor %}
+        </nav>
+        {% if selected_tab == 'overview' %}
+        <div class="student-cards">
+            <section>{{ current.plan_name or 'Current plan' }}<strong>{{ current_status }}</strong><small>{{ current.end_date|expiry_timing(current_status, current.start_date) }}</small>
+                <small>Last valid date {{ current.end_date|date_in }}</small></section>
+            <section>Latest payment
+                {% if latest_payment %}<strong>₹{{ latest_received|money }}</strong>
+                    <small>{{ latest_payment.paid_on|date_in }} · <a href="{{ url_for('receipt', payment_id=latest_payment.id) }}">Receipt</a></small>
+                {% else %}<strong>—</strong><small>No payments recorded</small>{% endif %}
+                <small>Total received ₹{{ total_paid|money }}</small></section>
+            <section>Known pending fees<strong>₹{{ due|money }}</strong>
+                {% if missing_fees %}<small>{{ missing_fees }} plan(s) without a total fee</small>{% endif %}</section>
+            <section>Next follow-up
+                {% if open_followup and open_followup.next_on %}<strong>{{ open_followup.next_on|date_in }}</strong>
+                {% else %}<strong>—</strong>{% endif %}
+                <small>{{ open_followup.stage if open_followup else 'No open follow-up' }}</small></section>
+        </div>
+        {% elif selected_tab == 'plans' %}
+        <section>
+            <h2>Memberships</h2>
+            <table><thead><tr><th>Plan / Batch</th><th>Dates</th><th>Status</th><th>Total Fee</th>
+                <th>Received</th><th>Pending</th><th>Actions</th></tr></thead>
+            <tbody>{% for plan, plan_status in plans %}
+                <tr>
+                    <td>{{ plan.plan_name or 'Membership' }} · {{ plan.batch }}
+                        {% if plan.id in details and details[plan.id][1] is not none %}
+                            <br>{{ details[plan.id][1] }} classes left
+                        {% endif %}</td>
+                    <td>{{ plan.start_date|date_in }} to {{ plan.end_date|date_in }}</td><td>{{ plan_status }}<br><small>{{ plan.end_date|expiry_timing(plan_status, plan.start_date) }}</small></td>
+                    <td>{% if plan.fee is not none %}₹{{ plan.fee|money }}{% else %}Not set{% endif %}</td>
+                    <td>₹{{ plan.paid|money }}</td>
+                    <td>{% if plan.fee is not none %}₹{{ ([plan.fee-plan.paid,0]|max)|money }}{% else %}—{% endif %}</td>
+                    <td><a href="{{ url_for('edit_record', kind='plan', item_id=plan.id) }}">Edit Plan</a> ·
+                        <a href="{{ url_for('fees', member_id=plan.id) }}">Fees &amp; Payments</a></td>
+                </tr>
+            {% endfor %}</tbody></table>
+        </section>
+        {% elif selected_tab == 'payments' %}
+        <section>
+            <h2>Payments</h2>
+            {% if payments %}
+                <table><thead><tr><th>Date</th><th>Plan Start</th><th>Amount</th><th>Mode</th><th>Action</th></tr></thead>
+                <tbody>{% for p in payments %}
+                    <tr><td>{{ p.paid_on|date_in }}</td><td>{{ p.plan_start|date_in }}</td><td>₹{{ p.amount|money }}</td>
+                        <td>{{ p.mode }}</td><td><a href="{{ url_for('receipt', payment_id=p.id) }}">Receipt</a> ·
+                            <a href="{{ url_for('edit_record', kind='payment', item_id=p.id) }}">Edit</a></td></tr>
+                {% endfor %}</tbody></table>
+            {% else %}<p>No payments recorded.</p>{% endif %}
+        </section>
+        {% elif selected_tab == 'attendance' %}
+        <section>
+            <h2>Recent Attendance</h2>
+            <p>{{ attendance_summary.present }} present · {{ attendance_summary.absent }} absent</p>
+            {% if recent %}
+                <table><thead><tr><th>Date</th><th>Batch</th><th>Mark</th></tr></thead>
+                <tbody>{% for mark in recent %}
+                    <tr><td><a href="{{ url_for('attendance', day=mark.class_date, batch=mark.batch) }}">{{ mark.class_date|date_in }}</a></td>
+                        <td>{{ mark.batch }}</td><td>{{ 'Present' if mark.present else 'Absent' }}</td></tr>
+                {% endfor %}</tbody></table>
+            {% else %}<p>No attendance recorded.</p>{% endif %}
+        </section>
+        {% else %}
+        <section>
+            <h2>Renewal Follow-ups</h2>
+            {% if open_followup %}
+                <p><strong>{{ open_followup.stage }}</strong>
+                    {% if open_followup.next_on %} · Next {{ open_followup.next_on|date_in }}{% endif %}</p>
+                <p><a href="{{ url_for('renewal_followups', view='all', _anchor='followup-' ~ open_followup.id) }}">Open follow-up tracker</a></p>
+            {% endif %}
+            {% if contact_history %}
+                <table><thead><tr><th>Plan expiry</th><th>Status</th><th>Next contact</th><th>Note</th></tr></thead>
+                <tbody>{% for item in contact_history %}
+                    <tr><td>{{ item.end_date|date_in }}</td><td>{{ item.stage }}</td>
+                        <td>{{ (item.next_on|date_in) or '—' }}</td><td>{{ item.note or '—' }}</td></tr>
+                {% endfor %}</tbody></table>
+            {% else %}<p>No follow-up notes recorded.</p>{% endif %}
+        </section>
+        {% endif %}
+{% endblock %}

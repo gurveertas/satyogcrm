@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% block title %}Attendance | SATYOG CRM{% endblock %}
+
+{% block page_style %}
+<style>
+            body { font: 16px system-ui; max-width: 780px; margin: 32px auto;
+                   padding: 0 16px; color: #1b3026; background: #f3f6f3; }
+            section { background: white; border-radius: 12px; padding: 20px; margin: 16px 0; }
+            label { display: inline-block; margin: 6px 12px 6px 0; }
+            input, select, button { font: inherit; padding: 8px; }
+            button { background: #245d46; color: white; border: 0; border-radius: 6px; }
+            a { color: #245d46; }
+            table { width: 100%; text-align: left; border-collapse: collapse; margin: 12px 0; }
+            td, th { padding: 8px; border-bottom: 1px solid #e1e8e2; }
+        </style>
+{% endblock %}
+
+{% block content %}
+<h1>Batch-wise Attendance</h1>
+        {% if saved %}<p role="status">Attendance saved.</p>{% endif %}
+        <section>
+            {% if batches %}
+            <form method="get">
+                <label>Date <input type="text" placeholder="DD/MM/YYYY" pattern="[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}" name="day" value="{{ day|date_in }}" required></label>
+                <label>Batch
+                    <select name="batch" required>
+                        <option value="">Select batch</option>
+                        {% for option in batches %}
+                            <option {% if option == batch %}selected{% endif %}>{{ option }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <button>Load Members</button>
+            </form>
+            {% else %}
+                <p>Add an admission to create your first batch.</p>
+            {% endif %}
+        </section>
+        {% if batch %}
+        <section>
+            <h2>{{ batch }} · {{ day|date_in }}</h2>
+            {% if roster %}
+                <p>Present {{ present_count }} · Absent {{ absent_count }} ·
+                   Unmarked {{ roster|length - present_count - absent_count }}</p>
+                <p>Tick members who attended. Unticked members will be saved as absent.</p>
+                <form method="post" action="{{ url_for('attendance') }}">
+                    <input type="hidden" name="day" value="{{ day }}">
+                    <input type="hidden" name="batch" value="{{ batch }}">
+                    <table>
+                        <thead><tr><th>Member</th><th>Present</th><th>Saved entry</th></tr></thead>
+                        <tbody>
+                        {% for row in roster %}
+                            <tr>
+                                <td><label for="present-{{ row.id }}">{{ row.name }} (#{{ row.id }})</label>
+                                    <input type="hidden" name="roster_id" value="{{ row.id }}"></td>
+                                <td><input id="present-{{ row.id }}" type="checkbox" name="present"
+                                           value="{{ row.id }}" {% if row.present == 1 %}checked{% endif %}></td>
+                                <td>{% if row.present is not none %}
+                                    <a href="{{ url_for('delete_record', kind='attendance', item_id=row.id, day=day, batch=batch) }}">Clear Entry</a>
+                                {% else %}Unmarked{% endif %}</td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                    <button>Save Attendance</button>
+                </form>
+            {% else %}
+                <p>No members had a valid plan for this batch on this date.</p>
+            {% endif %}
+        </section>
+        {% endif %}
+{% endblock %}

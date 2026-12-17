@@ -1,0 +1,179 @@
+{% extends "students/base.html" %}
+
+{% block student_heading %}<h1>Students</h1>{% endblock %}
+
+{% block student_content %}
+        <section>
+            <h2 id="new-admission">New Admission</h2>
+            {% if enquiry_id %}<p>Converting an enquiry to admission.
+                <a href="{{ url_for('enquiries') }}">Back to Enquiries</a></p>{% endif %}
+            <form method="post" action="{{ url_for('home') }}">
+                {% if enquiry_id %}<input type="hidden" name="enquiry_id" value="{{ enquiry_id }}">{% endif %}
+                <label>Member name
+                    <input name="name" maxlength="100" required
+                           value="{{ form.get('name', '') }}">
+                </label>
+                <label>WhatsApp number
+                    <input id="admission-phone" type="tel" name="phone" maxlength="25" autocomplete="tel" required
+                           value="{{ form.get('phone', '') }}">
+                </label>
+                <div id="phone-lookup" class="lookup-result" role="status" {% if not duplicates %}hidden{% endif %}>
+                    {% if duplicates %}
+                        <strong>Student already added.</strong>
+                        {% for match in duplicates %}
+                            <a href="{{ url_for('student_profile', member_id=match.id) }}">{{ match.name }} · {{ match.batch }}</a>
+                        {% endfor %}
+                    {% endif %}
+                </div>
+                <script>
+                document.addEventListener('DOMContentLoaded', () => {
+                    const phone = document.getElementById('admission-phone');
+                    const result = document.getElementById('phone-lookup');
+                    let timer;
+                    let sequence = 0;
+                    phone.addEventListener('input', lookup);
+                    function lookup() {
+                        clearTimeout(timer);
+                        const current = ++sequence;
+                        result.replaceChildren();
+                        result.hidden = true;
+                        if (phone.value.replace(/\D/g, '').length < 7) return;
+                        timer = setTimeout(async () => {
+                            try {
+                                const response = await fetch({{ url_for('student_lookup')|tojson }}, {
+                                    method: 'POST',
+                                    body: new URLSearchParams({phone: phone.value})
+                                });
+                                if (!response.ok) return;
+                                const matches = await response.json();
+                                if (current !== sequence || !matches.length) return;
+                                const title = document.createElement('strong');
+                                title.textContent = 'This number is already on file. Open the matching profile to renew, or enter a different student name for a shared number.';
+                                result.append(title);
+                                for (const match of matches) {
+                                    const link = document.createElement('a');
+                                    link.href = match.url;
+                                    link.textContent = match.name + ' · ' + match.batch;
+                                    result.append(link);
+                                }
+                                result.hidden = false;
+                            } catch {
+                                // The server still checks for duplicates when the form is saved.
+                            }
+                        }, 240);
+                    }
+                    if (phone.value && result.hidden) lookup();
+                });
+                </script>
+                <label>Batch
+                    <select name="batch" required>
+                        <option value="">Select batch</option>
+                        {% for name in batch_options %}<option {% if name == form_batch %}selected{% endif %}>{{ name }}</option>{% endfor %}
+                    </select>
+                </label>
+                {% include "components/plan_picker.html" %}
+                <label>Plan start date
+                    <input type="text" placeholder="DD/MM/YYYY" pattern="[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}" name="start_date" required
+                           value="{{ form.get('start_date', today)|date_in }}">
+                </label>
+                <label>Last valid date
+                    <input type="text" placeholder="DD/MM/YYYY" pattern="[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}" name="end_date" required
+                           value="{{ form.get('end_date', '')|date_in }}">
+                </label>
+                {% include "components/admission_fees_fields.html" %}
+                <button type="submit">Save Admission</button>
+            </form>
+        </section>
+
+        <section>
+            <div class="directory-head">
+                <div><h2 id="student-list">All Students</h2><p>{{ members|length }} of {{ student_count }} students</p></div>
+                <p><a href="{{ url_for('home', _anchor='new-admission') }}">New Admission</a> ·
+                   <a href="{{ url_for('student_import') }}">Import Students</a></p>
+            </div>
+            <form method="get" action="{{ url_for('home', _anchor='student-list') }}">
+                <label>Search students <input name="q" value="{{ search }}" placeholder="Name or WhatsApp"></label>
+                <label>Batch <select name="batch"><option value="">All batches</option>
+                    {% for name in batch_options %}<option {% if name == batch_filter %}selected{% endif %}>{{ name }}</option>{% endfor %}
+                </select></label>
+                <label>Status <select name="status"><option value="">All statuses</option>
+                    {% for name in statuses %}<option {% if name == status_filter %}selected{% endif %}>{{ name }}</option>{% endfor %}
+                </select></label>
+                <label><span><input type="checkbox" name="dues" value="1" {% if dues_only %}checked{% endif %}> Pending fees only</span></label>
+                <button>Filter</button><a href="{{ url_for('home', _anchor='student-list') }}">Clear filters</a>
+            </form>
+            {% if members %}
+                <form id="bulk-students" class="bulk-students-form" method="post" action="{{ url_for('bulk_delete_students') }}">
+                    <input type="hidden" name="token" value="{{ bulk_token }}">
+                    <div class="bulk-students-actions">
+                        <button id="bulk-delete-button" name="action" value="preview">Delete Selected</button>
+                        <span id="selection-count" aria-live="polite">0 selected</span>
+                    </div>
+                <table>
+                    <thead>
+                        <tr><th><label><input id="select-all-students" type="checkbox"> Select All</label></th>
+                            <th>Name</th><th>WhatsApp</th><th>Batch</th><th>Plan Start Date</th>
+                            <th>Last valid date</th><th>Status</th><th>Balance</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody>
+                    {% for entry in members %}
+                        <tr>
+                            <td><input type="checkbox" name="student_ids" value="{{ entry.member_id }}"
+                                       aria-label="Select {{ entry.name }}"></td>
+                            <td><a class="student-name" href="{{ url_for('student_profile', member_id=entry.member_id) }}">{{ entry.name }}</a>
+                                <br><small>{{ entry.renewal_count }} renewal{{ 's' if entry.renewal_count != 1 else '' }}</small></td>
+                            <td>{{ entry.phone }}</td>
+                            <td>{{ entry.batch }}</td>
+                            <td>{{ entry.start_date|date_in }}</td>
+                            <td>{{ entry.end_date|date_in }}</td>
+                            <td>
+                                <span class="status-pill status-{{ entry.status|lower|replace(' ', '-') }}">{{ entry.status }}</span>
+                                <small class="status-caption">{{ entry.end_date|expiry_timing(entry.status, entry.start_date) }}</small>
+                            </td>
+                            <td>{% if entry.due %}₹{{ entry.due|money }}
+                                {% elif entry.fee_not_set %}<small>Fee not set</small>
+                                {% else %}₹0.00{% endif %}</td>
+                            <td>
+                                <details class="student-actions">
+                                    <summary aria-label="Actions for {{ entry.name }}">⋯</summary>
+                                    <div class="student-action-list">
+                                        <a href="{{ url_for('fees', member_id=entry.id) }}">Fees &amp; Payments</a>
+                                        <a href="{{ url_for('renew', member_id=entry.member_id) }}">Renew Plan &amp; History</a>
+                                        <a href="{{ url_for('edit_record', kind='student', item_id=entry.member_id) }}">Edit Student</a>
+                                        <a href="{{ url_for('edit_record', kind='plan', item_id=entry.id) }}">Edit Plan</a>
+                                        <a class="delete-action" href="{{ url_for('delete_record', kind='student', item_id=entry.member_id) }}">Delete Student</a>
+                                    </div>
+                                </details>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+                </form>
+                <script>
+                document.addEventListener('DOMContentLoaded', () => {
+                    const tableForm = document.getElementById('bulk-students');
+                    const selectAll = document.getElementById('select-all-students');
+                    const boxes = Array.from(tableForm.querySelectorAll('input[name="student_ids"]'));
+                    const count = document.getElementById('selection-count');
+                    const button = document.getElementById('bulk-delete-button');
+                    function refresh() {
+                        const selected = boxes.filter(box => box.checked).length;
+                        count.textContent = selected + ' selected';
+                        button.disabled = selected === 0;
+                        selectAll.checked = selected === boxes.length;
+                        selectAll.indeterminate = selected > 0 && selected < boxes.length;
+                    }
+                    selectAll.addEventListener('change', () => {
+                        boxes.forEach(box => { box.checked = selectAll.checked; });
+                        refresh();
+                    });
+                    tableForm.addEventListener('change', refresh);
+                    refresh();
+                });
+                </script>
+            {% else %}
+                <p>{{ 'No students match these filters.' if search or batch_filter or status_filter or dues_only else 'Admissions will appear here after you save them.' }}</p>
+            {% endif %}
+        </section>
+{% endblock %}

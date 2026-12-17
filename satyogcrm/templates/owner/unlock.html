@@ -1,0 +1,13 @@
+{% extends "section.html" %}
+
+{% block section_content %}
+<section>
+                <form method="post">
+                    <input type="hidden" name="token" value="{{ token }}">
+                    <label>Owner password
+                        <input type="password" name="password" autocomplete="current-password" required>
+                    </label>
+                    <button>Unlock Dashboard</button>
+                </form>
+            </section>
+{% endblock %}

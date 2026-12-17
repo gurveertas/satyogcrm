@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block title %}Enquiries | SATYOG CRM{% endblock %}
+
+{% block page_style %}
+<style>
+            body { font: 16px system-ui; color: #1b3026; background: #f3f6f3;
+                   max-width: 1060px; margin: 32px auto; padding: 0 16px; }
+            section { background: white; padding: 20px; border-radius: 12px;
+                      margin-bottom: 16px; overflow-x: auto; }
+            form { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; }
+            label { display: grid; gap: 4px; }
+            input, select, button { font: inherit; padding: 8px; }
+            button { background: #245d46; color: white; border: 0; border-radius: 6px; }
+            a { color: #245d46; }
+            th, td { padding: 8px; border-bottom: 1px solid #e1e8e2; text-align: left; }
+            table { width: 100%; border-collapse: collapse; }
+            .due { color: #8b3020; font-weight: 700; }
+        </style>
+{% endblock %}
+
+{% block content %}
+<h1>Enquiries &amp; Follow-ups</h1>
+        {% if error %}<p class="due" role="alert">{{ error }}</p>{% endif %}
+        {% if saved %}<p role="status">Enquiry saved.</p>{% endif %}
+        <section>
+            <h2 id="new-enquiry">{{ 'Edit Enquiry' if editing else 'New Enquiry' }}</h2>
+            <form method="post">
+                {% if editing %}<input type="hidden" name="lead_id" value="{{ editing }}">{% endif %}
+                <label>Name <input name="name" maxlength="100" required value="{{ form.get('name', '') }}"></label>
+                <label>WhatsApp <input name="phone" type="tel" maxlength="25" required value="{{ form.get('phone', '') }}"></label>
+                <label>Preferred batch <input name="batch" maxlength="80" value="{{ form.get('batch', '') }}"></label>
+                <label>Status <select name="stage">
+                    {% for stage in stages %}
+                        <option {% if stage == form.get('stage', 'New') %}selected{% endif %}>{{ stage }}</option>
+                    {% endfor %}
+                </select></label>
+                <label>Trial date <input type="text" placeholder="DD/MM/YYYY" pattern="[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}" name="trial_date" value="{{ (form.get('trial_date') or '')|date_in }}"></label>
+                <label>Next follow-up <input type="text" placeholder="DD/MM/YYYY" pattern="[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}" name="followup_date" value="{{ (form.get('followup_date') or '')|date_in }}"></label>
+                <button>Save Enquiry</button>
+                {% if editing %}<a href="{{ url_for('enquiries') }}">Cancel</a>{% endif %}
+            </form>
+        </section>
+        <section>
+            <h2>Enquiry List</h2>
+            {% if rows %}
+                <table>
+                    <thead><tr><th>Name</th><th>WhatsApp</th><th>Batch</th><th>Status</th>
+                        <th>Trial</th><th>Follow-up</th><th>Actions</th></tr></thead>
+                    <tbody>
+                    {% for row in rows %}
+                        {% set due = not row.admission_id and row.stage != 'Closed'
+                                     and row.followup_date and row.followup_date <= today %}
+                        <tr>
+                            <td>{{ row.name }}</td><td>{{ row.phone }}</td><td>{{ row.batch or '—' }}</td>
+                            <td>{{ 'Joined' if row.admission_id else row.stage }}</td>
+                            <td>{{ (row.trial_date|date_in) or '—' }}</td>
+                            <td class="{{ 'due' if due else '' }}">{{ (row.followup_date|date_in) or '—' }}
+                                {% if due %} · Due{% endif %}</td>
+                            <td>
+                                {% if row.admission_id %}
+                                    <a href="{{ url_for('fees', member_id=row.admission_id) }}">Fees</a>
+                                {% else %}
+                                    <a href="{{ url_for('enquiries', edit=row.id) }}">Edit</a>
+                                    {% if row.stage != 'Closed' %}
+                                        · <a href="{{ url_for('home', enquiry_id=row.id) }}">Convert to Admission</a>
+                                    {% endif %}
+                                {% endif %}
+                                · <a href="{{ url_for('delete_record', kind='enquiry', item_id=row.id) }}">Delete</a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p>No enquiries recorded yet.</p>
+            {% endif %}
+        </section>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "section.html" %}
+
+{% block section_content %}
+<p><a href="{{ url_for('owner_dashboard', month=month) }}">Back to Owner Dashboard</a></p>
+        <form method="get">
+            <label>Month <input type="month" name="month" value="{{ month }}" min="0001-02" max="{{ latest_month }}" required></label>
+            <button>Show Month</button>
+        </form>
+        <section>
+            <h2>Monthly Comparison</h2>
+            <table>
+                <thead><tr><th>Metric</th><th>{{ period_labels[0] }}</th><th>{{ period_labels[1] }}</th><th>Change</th></tr></thead>
+                <tbody>{% for label, current, previous, change, money in cells %}
+                    <tr><th scope="row">{{ label }}</th>
+                        <td>{{ '₹' ~ (current|money) if money else current }}</td>
+                        <td>{{ '₹' ~ (previous|money) if money else previous }}</td>
+                        <td>{{ '+' if change > 0 else ('−' if change < 0 else '') }}{{ '₹' ~ (change|abs|money) if money else change|abs }}</td>
+                    </tr>
+                {% endfor %}</tbody>
+            </table>
+            <p>Current month comparisons use the same number of days in both periods.
+               Completed months use both full months. Online includes UPI, card and bank transfer.</p>
+        </section>
+        <section>
+            <h2>30-day Renewal Rate · {{ month_label }}</h2>
+            <p>{% if rate is none %}No students had a plan expire in this month.
+               {% else %}<strong>{{ '%.1f'|format(rate) }}%</strong> · {{ cohort['Renewed within 30 days']|length }} of {{ total }} students renewed on time.{% endif %}
+               {% if cohort['Awaiting renewal'] %} · Provisional{% endif %}</p>
+            <p>Each student counts once, using their latest qualifying expiry in this month.
+               A next plan recorded early or within 30 days of expiry counts. Older renewals without a saved date use their plan start date.</p>
+            {% for heading, rows in cohort.items() %}
+                <details>
+                    <summary>{{ heading }} ({{ rows|length }})</summary>
+                    <table><thead><tr><th>Student</th><th>Batch</th><th>Expired</th><th>30-day deadline</th><th>Next renewal recorded</th></tr></thead>
+                    <tbody>{% for row in rows %}
+                        <tr><td><a href="{{ url_for('student_profile', member_id=row.root_id) }}">{{ row.name }}</a></td>
+                            <td>{{ row.batch }}</td><td>{{ row.end_date|date_in }}</td>
+                            <td>{{ row.deadline|date_in }}</td><td>{{ (row.next_renewed_on|date_in) or '—' }}</td></tr>
+                    {% else %}<tr><td colspan="5">No students in this group.</td></tr>{% endfor %}</tbody></table>
+                </details>
+            {% endfor %}
+        </section>
+{% endblock %}

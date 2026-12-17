@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block title %}SATYOG CRM{% endblock %}
+
+{% block page_style %}
+<style>
+        * { box-sizing: border-box; }
+        body { font: 16px system-ui; color: #1b3026; background: #f3f6f3;
+               max-width: 1040px; margin: 32px auto; padding: 0 16px; }
+        section { background: white; border-radius: 12px; padding: 20px;
+                  margin-bottom: 16px; overflow-x: auto; }
+        form { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+               gap: 14px; align-items: end; }
+        label { display: grid; gap: 5px; }
+        input, select, button { font: inherit; padding: 9px; border-radius: 6px;
+                                border: 1px solid #bac8bf; }
+        button { background: #245d46; color: white; cursor: pointer; }
+        a { color: #245d46; }
+        table { width: 100%; border-collapse: collapse; text-align: left; }
+        th, td { border-bottom: 1px solid #e1e8e2; padding: 9px; }
+        .error, .Expired { color: #a32424; }
+        .lookup-result { grid-column: 1 / -1; padding: 12px; background: #fff4dc; border-radius: 8px; }
+        .lookup-result a { display: block; margin-top: 5px; }
+        .directory-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+        .student-name { font-weight: 700; }
+        .student-actions summary {
+            display: inline-grid; place-items: center; width: 38px; height: 36px;
+            background: #f1f5f1; color: #174331; border: 1px solid #d6e1d7;
+            border-radius: 8px; cursor: pointer; font-size: 20px; list-style: none;
+        }
+        .student-actions summary::-webkit-details-marker { display: none; }
+        .student-actions summary:hover { background: #e1eee5; }
+        .student-action-list { display: grid; gap: 2px; margin-top: 6px; min-width: 148px; }
+        .student-action-list a { padding: 5px 7px; border-radius: 5px; text-decoration: none; }
+        .student-action-list a:hover { background: #eaf1ec; text-decoration: underline; }
+        .student-action-list .delete-action { color: #9c2525; }
+        form label, form input, form select { min-width: 0; }
+        .bulk-students-form { display: block; }
+        .bulk-students-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 14px 0; }
+        .bulk-students-actions button { background: #9c2525; }
+        .bulk-students-form th label { display: flex; align-items: center; white-space: nowrap; }
+        .bulk-students-form input[type="checkbox"] { width: 16px; height: 16px; }
+        .directory-head p { margin: 4px 0 12px; }
+        button:disabled { opacity: .55; cursor: default; }
+        .Expiring { color: #805300; }
+    </style>
+{% endblock %}
+
+{% block content %}
+{% block student_heading %}{% endblock %}
+    
+    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+    {% if message %}<p role="status">{{ message }}</p>{% endif %}
+
+{% block student_content %}{% endblock %}
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "section.html" %}
+
+{% block section_content %}
+<p><a href="{{ url_for('owner_dashboard', month=month) }}#membership-report">Back to Owner Dashboard</a></p>
+        <section>
+            <p>{{ rows|length }} student(s){% if monthly_view %} · {{ month_label }}{% endif %}</p>
+            <table>
+                <thead><tr><th>Student</th><th>Mobile</th><th>Batch today</th><th>Status today</th>
+                    <th>Plan end shown today</th>{% if category == 'renewed' %}<th>Renewals this month</th>{% elif category == 'expired' %}<th>Expiry in selected month</th>{% endif %}</tr></thead>
+                <tbody>
+                    {% for row in rows %}
+                        {% set plan = current[row.root_id] %}
+                        <tr>
+                            <td><a href="{{ url_for('student_profile', member_id=row.root_id) }}">{{ row.name }}</a></td>
+                            <td>{{ row.phone }}</td><td>{{ plan.batch }}</td>
+                            <td>{{ statuses[row.root_id] }}</td><td>{{ plan.end_date|date_in }}</td>
+                            {% if category == 'renewed' %}<td>{{ row.renewals }}</td>{% elif category == 'expired' %}<td>{{ row.expiry_in_month|date_in }}</td>{% endif %}
+                        </tr>
+                    {% else %}<tr><td colspan="{{ 6 if category in ('renewed', 'expired') else 5 }}">No matching students.</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </section>
+{% endblock %}

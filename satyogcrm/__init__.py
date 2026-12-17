@@ -1,0 +1,1 @@
+"""SATYOG CRM application modules."""

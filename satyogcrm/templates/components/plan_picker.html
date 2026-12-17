@@ -1,0 +1,35 @@
+<label>Membership plan
+    <select name="preset" class="plan-preset">
+        <option value="">Custom plan</option>
+        {% for preset in presets %}
+            <option value="{{ preset.id }}" data-days="{{ preset.days }}" data-fee="{{ '%.2f'|format(preset.fee / 100) }}"
+                {% if form.get('preset')|string == preset.id|string %}selected{% endif %}>
+                {{ preset.name }} · {{ preset.days }} days · ₹{{ preset.fee|money }}
+                {% if preset.class_limit %} · {{ preset.class_limit }} classes{% endif %}
+            </option>
+        {% endfor %}
+    </select>
+</label>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const select = document.querySelector('.plan-preset');
+    if (!select) return;
+    const form = select.closest('form');
+    const start = form.elements.start_date;
+    const end = form.elements.end_date;
+    function updateEnd() {
+        const days = Number(select.selectedOptions[0].dataset.days);
+        if (!days || !start.value) return;
+        const pieces = start.value.split('/');
+        if (pieces.length !== 3) return;
+        const [day, month, year] = pieces;
+        const iso = year + '-' + month.padStart(2, '0') + '-' + day.padStart(2, '0');
+        const last = new Date(iso + 'T00:00:00Z');
+        if (Number.isNaN(last.getTime()) || last.toISOString().slice(0, 10) !== iso) return;
+        last.setUTCDate(last.getUTCDate() + days - 1);
+        end.value = last.toISOString().slice(0, 10).split('-').reverse().join('/');
+    }
+    select.addEventListener('change', updateEnd);
+    start.addEventListener('change', updateEnd);
+});
+</script>

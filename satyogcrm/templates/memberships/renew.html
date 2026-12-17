@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+
+{% block title %}Renew Plan | SATYOG CRM{% endblock %}
+
+{% block page_style %}
+<style>
+            body { font: 16px system-ui; background: #f3f6f3; color: #1b3026;
+                   max-width: 720px; margin: 32px auto; padding: 0 16px; }
+            section { background: white; padding: 20px; border-radius: 12px;
+                      margin: 16px 0; }
+            label { display: block; margin: 12px 0; }
+            input, button { font: inherit; padding: 8px; }
+            button { background: #245d46; color: white; border: 0; border-radius: 6px; }
+        </style>
+{% endblock %}
+
+{% block content %}
+<p><a href="{{ url_for('home') }}">Back to Members</a></p>
+        <h1>Renew Plan</h1>
+        <p>{{ member.name }} · {{ member.batch }}</p>
+
+        <section>
+            {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+            {% if saved %}<p role="status">Renewal #{{ history|length - 1 }} saved.</p>{% endif %}
+            <form method="post" action="{{ url_for('renew', member_id=member.id) }}">
+                {% include "components/plan_picker.html" %}
+                <label>Batch <select name="batch" required>
+                    <option value="">Select batch</option>
+                    {% for name in batch_choices %}<option {% if name == renewal_batch %}selected{% endif %}>{{ name }}</option>{% endfor %}
+                </select></label>
+                <label>New plan start date
+                    <input name="start_date" type="text" placeholder="DD/MM/YYYY" pattern="[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}" required
+                           value="{{ form.get('start_date', earliest)|date_in }}">
+                </label>
+                <label>New last valid date
+                    <input name="end_date" type="text" placeholder="DD/MM/YYYY" pattern="[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}" required
+                           value="{{ form.get('end_date', '')|date_in }}">
+                </label>
+                {% include "components/admission_fees_fields.html" %}
+                <button type="submit">Save Renewal</button>
+            </form>
+        </section>
+
+        <section>
+            <h2>Plan History · {{ history|length - 1 }} renewal(s)</h2>
+            {% for plan, status in history %}
+                <p>
+                    {{ plan.start_date|date_in }} to {{ plan.end_date|date_in }} · {{ status }}
+                    · {{ plan.end_date|expiry_timing(status, plan.start_date) }}
+                    {% if plan.id in details %}
+                        · {{ details[plan.id][0] }}
+                        {% if details[plan.id][1] is not none %} · {{ details[plan.id][1] }} classes left{% endif %}
+                    {% endif %}
+                    · <a href="{{ url_for('edit_record', kind='plan', item_id=plan.id) }}">Edit Plan</a>
+                    · <a href="{{ url_for('fees', member_id=plan.id) }}">
+                        Fees &amp; Payments
+                    </a>
+                </p>
+                {% if status == 'Frozen' or (status in ('Active', 'Expiring Soon') and not has_upcoming) %}
+                    <form method="post" action="{{ url_for('freeze_plan', plan_id=plan.id) }}">
+                        {% if status == 'Frozen' %}<button name="action" value="resume">Resume Plan</button>
+                        {% else %}<button name="action" value="freeze">Freeze Plan</button>{% endif %}
+                    </form>
+                {% endif %}
+            {% endfor %}
+        </section>
+        {% if freeze_rows %}
+        <section>
+            <h2>Freeze History</h2>
+            {% for row in freeze_rows %}
+                <p>Plan #{{ row.admission_id }} · Frozen {{ row.started_on|date_in }} ·
+                   {{ 'Resumed ' ~ (row.resumed_on|date_in) if row.resumed_on else 'Still frozen' }}</p>
+            {% endfor %}
+        </section>
+        {% endif %}
+{% endblock %}

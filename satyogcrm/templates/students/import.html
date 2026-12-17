@@ -1,0 +1,36 @@
+{% extends "section.html" %}
+
+{% block section_content %}
+<section>
+            <p><a href="{{ url_for('student_import_template') }}">Download CSV template</a></p>
+            <p>In Google Sheets, select the tab and use File → Download → Comma-separated values (.csv).</p>
+            <p>Mobile number, plan start date and expiry date are required. New students also need a name and batch.
+               Use YYYY-MM-DD or DD/MM/YYYY. Enter one plan per row. To import a payment,
+               include the amount received and original payment date. Agreed plan fees are set separately.
+               For a shared mobile number, the student's name identifies the record.</p>
+            <form method="post" enctype="multipart/form-data">
+                <input type="hidden" name="token" value="{{ token }}">
+                <label>Student CSV <input type="file" name="csv_file" accept=".csv,text/csv" required></label>
+                <button name="action" value="preview">Preview Import</button>
+            </form>
+        </section>
+        {% if results %}
+        <section>
+            <h2>{{ 'Import complete' if imported else 'Import preview' }}</h2>
+            <p>New admissions {{ totals['New admission'] }} · Renewals {{ totals['Renewal'] }} · Skipped {{ totals['Skipped'] }}</p>
+            <p>Payments {{ payment_count }} · Total received ₹{{ payment_total|money }}</p>
+            {% if preview and (totals['New admission'] or totals['Renewal'] or payment_count) %}
+                <form method="post">
+                    <input type="hidden" name="token" value="{{ token }}">
+                    <button name="action" value="confirm">Confirm Import</button>
+                </form>
+            {% endif %}
+            <table>
+                <thead><tr><th>CSV line</th><th>Student</th><th>Mobile</th><th>Action</th><th>Details</th></tr></thead>
+                <tbody>{% for line, name, mobile, action, note, member_id, amount in results %}
+                    <tr><td>{{ line }}</td><td>{{ name }}</td><td>{{ mobile }}</td><td>{{ action }}</td><td>{{ note }}</td></tr>
+                {% endfor %}</tbody>
+            </table>
+        </section>
+        {% endif %}
+{% endblock %}

@@ -1,0 +1,78 @@
+{% extends "section.html" %}
+
+{% block section_content %}
+<style>
+            .owner-cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(190px,1fr)); gap: 14px; }
+            .owner-cards section { margin: 0; }
+            .owner-cards strong { display: block; margin-top: 8px; font-size: 26px; }
+        </style>
+        <form method="post" action="{{ url_for('owner_logout') }}">
+            <input type="hidden" name="token" value="{{ token }}">
+            <button>Lock Dashboard</button>
+        </form>
+        <p><a href="{{ url_for('owner_trends', month=selected_month) }}">Monthly Comparison &amp; Renewal Rate</a></p>
+        <h2>Overall</h2>
+        <div class="owner-cards">
+            <section>Total student admissions<strong><a href="{{ url_for('owner_student_report', category='all') }}">{{ stats.total_students }}</a></strong></section>
+            <section>Total payments received<strong>₹{{ stats.received|money }}</strong>
+                <small>Cash ₹{{ stats.cash|money }} · Online ₹{{ stats.online|money }}
+                {% if stats.received != stats.cash + stats.online %} · Other ₹{{ (stats.received-stats.cash-stats.online)|money }}{% endif %}</small>
+            </section>
+            <section>Received this month · {{ month }}<strong>₹{{ stats.month_received|money }}</strong>
+                <small>Cash ₹{{ stats.month_cash|money }} · Online ₹{{ stats.month_online|money }}
+                {% if stats.month_received != stats.month_cash + stats.month_online %} · Other ₹{{ (stats.month_received-stats.month_cash-stats.month_online)|money }}{% endif %}</small>
+            </section>
+            <section>Students who renewed · All time<strong><a href="{{ url_for('owner_student_report', category='renewed_all') }}">{{ stats.renewed_students }}</a></strong></section>
+            <section>Renewal plans recorded · All time<strong>{{ stats.renewal_plans }}</strong></section>
+            <section>Active today<strong><a href="{{ url_for('owner_student_report', category='today') }}">{{ stats.active }}</a></strong></section>
+            <section>Frozen memberships<strong><a href="{{ url_for('owner_student_report', category='frozen') }}">{{ stats.frozen }}</a></strong></section>
+        </div>
+        <p>Active students have a plan valid today. Frozen plans are counted separately.</p>
+        <section id="membership-report">
+            <h2>Monthly Membership Report</h2>
+            <form method="get" action="{{ url_for('owner_dashboard', _anchor='membership-report') }}">
+                <input type="hidden" name="year" value="{{ year }}">
+                <label>Month <input type="month" name="month" value="{{ selected_month }}" max="{{ latest_month }}" required></label>
+                <button>Show Month</button>
+            </form>
+            <h3>{{ selected_month_label }}</h3>
+            <div class="owner-cards">
+                {% for key in ('new', 'active', 'inactive', 'expired', 'renewed', 'pending') %}
+                    <section>{{ report_labels[key] }}<strong>
+                        <a href="{{ url_for('owner_student_report', category=key, month=selected_month) }}">{{ group_counts[key] }}</a>
+                    </strong></section>
+                {% endfor %}
+            </div>
+            <p>Monthly active counts students with at least one valid, unfrozen day.
+               Expired with no next plan counts students whose last recorded plan expired in the selected month.</p>
+        </section>
+        <section>
+            <h2>Month-wise Summary</h2>
+            <form method="get" action="{{ url_for('owner_dashboard') }}">
+                <label>Year <input name="year" type="number" min="1" max="{{ current_year }}"
+                    value="{{ year }}" required></label>
+                <button>Show Year</button>
+            </form>
+            <table>
+                <thead><tr><th>Month</th><th>New admissions</th><th>Active at least once</th>
+                    <th>Students renewed</th><th>Renewal plans</th><th>Cash</th><th>Online</th><th>Other</th>
+                    <th>Total received</th></tr></thead>
+                <tbody>
+                    {% for label, row in monthly %}
+                        {% set row_month = row.month_start[:7] %}
+                        <tr><th scope="row"><a href="{{ url_for('owner_dashboard', year=year, month=row_month, _anchor='membership-report') }}">{{ label }}</a></th>
+                            <td><a href="{{ url_for('owner_student_report', category='new', month=row_month) }}">{{ row.new_students }}</a></td>
+                            <td><a href="{{ url_for('owner_student_report', category='active', month=row_month) }}">{{ row.active_students }}</a></td>
+                            <td><a href="{{ url_for('owner_student_report', category='renewed', month=row_month) }}">{{ row.renewed_students }}</a></td>
+                            <td>{{ row.renewal_plans }}</td><td>₹{{ row.cash|money }}</td>
+                            <td>₹{{ row.online|money }}</td><td>₹{{ (row.received-row.cash-row.online)|money }}</td>
+                            <td>₹{{ row.received|money }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            <p>Active during month counts each student once if their plan was valid and unfrozen
+               on at least one day. Payments are grouped by payment date.
+               Online includes UPI, card and bank transfers.</p>
+            <p>Renewals saved after this update use the saved date. Older renewals use the plan start date.</p>
+        </section>
+{% endblock %}
